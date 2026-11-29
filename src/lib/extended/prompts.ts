@@ -86,7 +86,12 @@ export async function generateMoment(args: {
   const data = JSON.parse(result.choices[0]?.message.content || '{}');
   const source = data?.scene || {};
   const reply = clamp(data?.text, 140-clockAnswer.length);
-  const text = clockAnswerProvided && exactClock && reply.includes(exactClock) ? reply : clockAnswer + reply;
+  const continuation = clockAnswerProvided
+    ? reply.split(/(?<=[，,。！？；;\n])/u)
+      .filter(part=>!/(?<!\d)\d{1,2}[:：]\d{2}(?!\d)/u.test(part))
+      .join('').trim().replace(/[，,；;]+$/u,'。')
+    : reply;
+  const text = clockAnswer + continuation;
   if (!text) throw new Error('Extended reply is empty');
   const scene: Scene = {
     activity: activities.includes(source.activity) ? source.activity : 'walk',
