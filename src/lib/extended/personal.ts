@@ -417,7 +417,7 @@ replayExtendedRoutes.get('/flights',async (_req,res) => {
       }
       cursor=page.next_cursor||undefined;
     } while (cursor);
-    return res.json({items,ai:Boolean(openAiApiKey())});
+    return res.json({items,ai:Boolean(openAiApiKey()),serverTime:Date.now()});
   } catch { return res.status(502).json({error:'暫時讀不到 P4 的航班。'}); }
 });
 

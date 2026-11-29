@@ -71,6 +71,19 @@ const daysInTaipei = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,year:'nume
 const fullDateInTaipei = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,year:'numeric',month:'numeric',day:'numeric'});
 const chatThreads = new Map();
 let chatStatus = null;
+let serverClockOffset = 0;
+
+function updateReplayClock() {
+  const clock = $('replay-local-time');
+  const timezone = archive?.item.timezone;
+  const now = Date.now()+serverClockOffset;
+  const shown = timezone ? timeString(now,timezone,true) : '';
+  clock.hidden = !shown;
+  if (shown) {
+    clock.textContent='當地現在 '+shown;
+    clock.dateTime=new Date(now).toISOString();
+  }
+}
 
 function renderReplayChat(item) {
   const chat = chatThreads.get(item.id);
@@ -186,6 +199,7 @@ function openJourney(item, move=true) {
   activeIndex=timelineItems.indexOf(item);
   if(activeIndex<0) return;
   archive={item};
+  updateReplayClock();
   const location=[item.name,item.country].filter(Boolean).join('・');
   const shownDate=fullDateInTaipei.format(item.arrived);
   $('chat-place').textContent=location;
@@ -232,12 +246,13 @@ $('replay-composer').onsubmit=(event)=>{
   event.preventDefault();
   void sendReplayMessage($('replay-message').value);
 };
-$('replay-ask').onclick=()=>void sendReplayMessage('你降落後在做什麼？');
+$('replay-ask').onclick=()=>void sendReplayMessage('你現在在做什麼？');
 async function loadReplay() {
   try {
     const response = await fetch('/api/extended/replay/flights');
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || '暫時讀不到 P4 的旅程。');
+    if (Number.isFinite(data.serverTime)) serverClockOffset=data.serverTime-Date.now();
     timelineItems.push(...data.items.map(row=>({...row,reference:row.id})));
     $('map-intro').textContent = timelineItems.length ? timelineItems.length+' 趟完成降落' : '目前沒有完成的航班。';
     if (!timelineItems.length) return;
@@ -245,6 +260,7 @@ async function loadReplay() {
     for (const item of timelineItems) chatThreads.set(item.id,{turns:[],draft:'',pending:'',error:'',note:null});
     renderTimeline();
     openJourney(timelineItems[0],false);
+    setInterval(updateReplayClock,15_000);
     if (location.hash==='#replay-chat') requestAnimationFrame(()=>$('replay-chat').scrollIntoView());
   } catch (error) {
     $('map-intro').textContent=error.message || '暫時讀不到 P4 的旅程。';

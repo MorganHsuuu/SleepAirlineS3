@@ -82,10 +82,11 @@
         <section class="replay-chat" id="replay-chat" aria-labelledby="replay-chat-title">
           <h3 id="replay-chat-title"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg> P4 的平行自己</h3>
           <p class="replay-chat-caption" id="replay-chat-caption">AI 旅伴</p>
+          <time class="replay-chat-caption" id="replay-local-time" hidden></time>
           <div id="replay-chat-controls" hidden>
             <div class="messages" id="replay-messages" role="log" aria-live="polite" aria-label="試聊訊息" tabindex="0"></div>
             <div class="quick-row">
-              <button type="button" id="replay-ask" class="glass pill quick" disabled><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg> 你降落後在做什麼？</button>
+              <button type="button" id="replay-ask" class="glass pill quick" disabled><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg> 你現在在做什麼？</button>
             </div>
             <form id="replay-composer" class="composer">
               <input id="replay-message" aria-label="寫給 P4 的平行自己" placeholder="寫給這一站的平行自己…" maxlength="400" autocomplete="off" disabled>
