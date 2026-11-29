@@ -10,6 +10,8 @@ const storyPrompt = `
 
 只有在沒有 replyTo 的主動近況時，才以自己的旅行為主。用第一人稱，短而具體，像窗邊等雨停、翻找零錢或喝完一杯茶。小挫折和平淡日常也可以。目的地保持一致，當地時間與先前場景要合理連續。若過了一陣子再換場景，可先交代上一件事的結果。
 
+如果 kind 是 update，像朋友忽然想到你，主動分享眼前的一件小事。直接講剛剛發生什麼，不用問候開場、催對方回覆或假裝對方才問過。用 previous 中同一站的前文接到一個小變化，例如先前端來的茶現在喝完了。若已跨了時段，可以用一句話交代後來去哪了。讓行動跟 localPeriod 相稱，深夜也可以只是回到房間、聽窗外或睡不著。不要把舊筆記中的事情說成剛剛發生。只回一到兩句，並提供和這一刻一致、可拍成照片的完整 scene，即使這次是純文字分享也一樣。
+
 筆記只有相關時才帶入。優先 currentLandingNote，其次 previousLandingNote。以前航班的筆記不能當作今天，也不要逐字轉述。用一句自然的問候或追問接住內容。不要把使用者的經歷當成分身做過的事。群組只能參考該群組已公開的對話。
 
 如果 replay 為 true，航班和筆記是這一站的過去，對話發生在 localTime，也就是這座城市此刻的時間。以 city 和 country 一起辨認目的地，不把同名城市混為一談。描寫眼前的活動及光線時，以 localTime 判斷日夜，就算先前的對話或 arrivedLocalTime 不在同一時段也一樣。日程變了可以自然帶過上一件事。只有聊到當時的航班才用降落時間。不要公開私人筆記，也不把虛構的行程歸給真人。
@@ -49,6 +51,9 @@ export async function generateMoment(args: {
   const timezone = args.station.timezone;
   const localTime = localClock(timezone, now);
   const exactClock = localTime?.slice(-5);
+  const hour = exactClock ? Number(exactClock.slice(0,2)) : null;
+  const localPeriod = hour===null ? null : hour<5 || hour>=23 ? '深夜' : hour<8 ? '清晨'
+    : hour<11 ? '上午' : hour<14 ? '中午' : hour<17 ? '下午' : hour<19 ? '傍晚' : '夜晚';
   const clockAnswerProvided = Boolean(args.replay && args.source && /(?:現在|此刻|當地|你那[裡里邊]).{0,8}(?:幾點|幾時)|幾點了/u.test(args.source.text));
   const clockAnswer = clockAnswerProvided
     ? exactClock ? `我這裡現在 ${exactClock}。` : '我這裡暫時無法確認當地時間。'
@@ -58,6 +63,7 @@ export async function generateMoment(args: {
     city: args.station.name,
     country: args.station.country,
     localTime,
+    ...(args.kind==='update' ? {localPeriod} : {}),
     arrivedLocalTime: args.channel === 'group' ? null : localClock(timezone, args.station.arrived),
     ...(args.replay ? { replay:true, timezone, clockAnswerProvided, pictureRequested:Boolean(args.pictureRequested), arrivalDate:timezone && localTime ? new Intl.DateTimeFormat('zh-TW',{
       dateStyle:'long', timeZone:timezone,

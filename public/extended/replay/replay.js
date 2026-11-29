@@ -72,6 +72,11 @@ const fullDateInTaipei = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,year:'
 const chatThreads = new Map();
 let chatStatus = null;
 let serverClockOffset = 0;
+let shareEnabled = true;
+let shareTimer;
+let shareRunning = false;
+let sharesSent = 0;
+const quietBeforeShare = 75_000;
 
 function updateReplayClock() {
   const clock = $('replay-local-time');
@@ -95,6 +100,9 @@ function renderReplayChat(item) {
   $('replay-chat-caption').textContent = ['AI 旅伴',source].filter(Boolean).join(' · ');
   const disabled = !chatStatus?.ready || !Number.isFinite(item.lat) || Boolean(chat.pending);
   for (const id of ['replay-ask','replay-photo','replay-send','replay-message']) $(id).disabled = disabled;
+  const shareButton=$('replay-share');
+  shareButton.disabled=!chatStatus?.ready || !item.timezone || !Number.isFinite(item.lat);
+  shareButton.setAttribute('aria-pressed',String(shareEnabled));
   if ($('replay-message').value!==chat.draft) $('replay-message').value = chat.draft;
   $('replay-chat-feedback').textContent = chat.error || (chat.pending ? '正在回覆…' : '')
     || (chatStatus?.message || (!Number.isFinite(item.lat) ? '這趟航班沒有可供試聊的目的地。' : ''));
@@ -119,7 +127,7 @@ function renderReplayChat(item) {
         bubble.append(retry);
       }
     }
-    pack.append(el('div','metadata',mine ? '你' : 'AI 分身'),bubble);
+    pack.append(el('div','metadata',mine ? '你' : turn.proactive ? 'AI 分身 · 主動分享' : 'AI 分身'),bubble);
     row.append(avatar,pack);
     return row;
   }));
@@ -152,35 +160,81 @@ async function loadReplayPicture(item,turn) {
   }
 }
 
+async function requestReplayTurn(item, input) {
+  const {turns}=chatThreads.get(item.id);
+  const history=turns.slice(-8).map(({role,text,sceneRef,created})=>({role,text,sceneRef,created}));
+  const response=await fetch('/api/extended/replay/chat',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({flight:item.id,history,...input}),
+  });
+  const data=await response.json();
+  if (!response.ok || typeof data.text!=='string' || !data.text.trim()) {
+    throw new Error(data.error || '這次未能生成回覆，請再試一次。');
+  }
+  return data;
+}
+
+function appendReplayReply(chat,data,proactive=false) {
+  chat.note=data.note;
+  const reply={role:'assistant',text:data.text,created:data.created,sceneRef:data.sceneRef,proactive};
+  if (data.pictureRequested && !reply.sceneRef) reply.pictureError='這次沒有可生成的畫面。';
+  chat.turns.push(reply);
+  return data.pictureRequested && reply.sceneRef ? reply : null;
+}
+
+function shareDelay(first) {
+  return first ? 60_000+Math.random()*60_000 : 9*60_000+Math.random()*10*60_000;
+}
+
+function scheduleReplayShare(delay=shareDelay(sharesSent===0)) {
+  clearTimeout(shareTimer);
+  const item=archive?.item;
+  if (!shareEnabled || !chatStatus?.ready || document.hidden || !item?.timezone || !Number.isFinite(item.lat)) return;
+  shareTimer=setTimeout(()=>void shareReplayUpdate(),delay);
+}
+
+async function shareReplayUpdate() {
+  if (!shareEnabled || document.hidden || !archive) return;
+  const item=archive.item, chat=chatThreads.get(item.id);
+  const sinceLastMessage=Date.now()-chat.lastSent;
+  if (shareRunning || chat.pending || chat.draft.trim() || chat.turns.some(turn=>turn.pictureLoading) || sinceLastMessage<quietBeforeShare) {
+    scheduleReplayShare(quietBeforeShare);
+    return;
+  }
+  shareRunning=true;
+  const length=chat.turns.length;
+  try {
+    const data=await requestReplayTurn(item,{mode:'update',includePicture:sharesSent===0 || Math.random()<.55});
+    if (!shareEnabled || document.hidden || archive.item!==item || chat.pending || chat.draft.trim() || chat.turns.length!==length) return;
+    const pictureTurn=appendReplayReply(chat,data,true);
+    sharesSent++;
+    renderReplayChat(item);
+    if (pictureTurn) void loadReplayPicture(item,pictureTurn);
+  } catch {
+    // An unsolicited share can wait until the next interval if generation fails.
+  } finally {
+    shareRunning=false;
+    scheduleReplayShare(shareDelay(false));
+  }
+}
+
 async function sendReplayMessage(text) {
   const item = archive.item, chat = chatThreads.get(item.id);
   const message = text.trim();
   if (!chatStatus?.ready || chat.pending || !message) return;
+  const created=Date.now()+serverClockOffset;
+  chat.lastSent=Date.now();
   chat.pending = message;
   chat.draft = '';
   chat.error = '';
   renderReplayChat(item);
   let pictureTurn;
   try {
-    const response = await fetch('/api/extended/replay/chat',{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({flight:item.id,message,history:chat.turns.slice(-8).map(({role,text,sceneRef})=>({role,text,sceneRef}))}),
-    });
-    const data = await response.json();
-    if (!response.ok || typeof data.text !== 'string' || !data.text.trim()) {
-      chat.error = data.error || '這次未能生成回覆，請再試一次。';
-      chat.draft = message;
-    } else {
-      chat.note = data.note;
-      const reply={role:'assistant',text:data.text,sceneRef:data.sceneRef};
-      chat.turns.push({role:'user',text:message},reply);
-      if (data.pictureRequested) {
-        if (reply.sceneRef) pictureTurn=reply;
-        else reply.pictureError='這次沒有可生成的畫面，可以再說想看哪裡。';
-      }
-    }
-  } catch {
-    chat.error = '無法連接試聊，請再試一次。';
+    const data=await requestReplayTurn(item,{message});
+    chat.turns.push({role:'user',text:message,created});
+    pictureTurn=appendReplayReply(chat,data);
+  } catch(error) {
+    chat.error = error instanceof TypeError ? '無法連接試聊，請再試一次。' : error.message;
     chat.draft = message;
   } finally {
     chat.pending = '';
@@ -272,6 +326,7 @@ function openJourney(item, move=true) {
   if(station) globe.focus(station);
   choiceState();
   renderReplayChat(item);
+  scheduleReplayShare();
   if(move) scrollToLanding();
 }
 $('older-landing').onclick=()=>openJourney(timelineItems[activeIndex+1],false);
@@ -292,6 +347,12 @@ $('replay-composer').onsubmit=(event)=>{
 };
 $('replay-ask').onclick=()=>void sendReplayMessage('你現在在做什麼？');
 $('replay-photo').onclick=()=>void sendReplayMessage('傳張照片給我看看。');
+$('replay-share').onclick=()=>{
+  shareEnabled=!shareEnabled;
+  renderReplayChat(archive.item);
+  scheduleReplayShare();
+};
+document.addEventListener('visibilitychange',()=>scheduleReplayShare());
 async function loadReplay() {
   try {
     const response = await fetch('/api/extended/replay/flights');
@@ -302,7 +363,7 @@ async function loadReplay() {
     $('map-intro').textContent = timelineItems.length ? timelineItems.length+' 趟完成降落' : '目前沒有完成的航班。';
     if (!timelineItems.length) return;
     chatStatus={ready:data.ai,message:data.ai?'':'這個部署尚未啟用 AI。'};
-    for (const item of timelineItems) chatThreads.set(item.id,{turns:[],draft:'',pending:'',error:'',note:null});
+    for (const item of timelineItems) chatThreads.set(item.id,{turns:[],draft:'',pending:'',error:'',note:null,lastSent:0});
     renderTimeline();
     openJourney(timelineItems[0],false);
     setInterval(updateReplayClock,15_000);

@@ -10,7 +10,7 @@ import { parseFlight } from '../notion/flights';
 import { uploadImageToNotion } from '../notion/notion-file-upload';
 import { findPassenger } from '../pairing/notion-store';
 import { type Message, type Scene, type Station } from './model';
-import { generateMoment, generatePicture } from './prompts';
+import { generateMoment, generatePicture, localClock } from './prompts';
 import { demoChat } from './demo-chat';
 
 const router = Router();
@@ -517,39 +517,45 @@ function requestsReplayPicture(text: string) {
 }
 
 replayExtendedRoutes.post('/chat',async (req,res) => {
+  const update=req.body?.mode==='update';
   const text=clean(req.body?.message,400);
-  if (!text) return res.status(400).json({error:'請先寫一句訊息。'});
+  if (!text && !update) return res.status(400).json({error:'請先寫一句訊息。'});
   if (!openAiApiKey()) return res.status(503).json({error:'這個部署沒有啟用 AI。'});
   try {
     const flight=req.body?.flight;
     const journey=await resolveJourney(res.locals.replayUser,flight);
     if (!journey?.station) return res.status(404).json({error:'找不到可以試聊的航班。'});
     const landing={...journey,station:journey.station};
+    if (update && !localClock(landing.station.timezone,Date.now())) {
+      return res.status(409).json({error:'這一站的當地時間尚未確認。'});
+    }
     const { note }=await history(landing);
     const current=privateNoteContext(note);
     const previous=current ? undefined : await earlierReplayNote(landing);
-    const author=(kind: Message['kind'],body: string,index: number): Message=>({
+    const now=Date.now();
+    const author=(kind: Message['kind'],body: string,index: number,created=now): Message=>({
       id:String(index),kind,text:body,member:kind==='ai'?'P4 的平行自己':'你',
-      channel:'you',owner:'you',station:landing.station.id,created:Date.now(),
+      channel:'you',owner:'you',station:landing.station.id,created,
     });
-    const turns: Message[]=Array.isArray(req.body?.history) ? req.body.history.slice(-8).flatMap((turn: {role?:unknown;text?:unknown;sceneRef?:unknown},i: number)=>{
+    const turns: Message[]=Array.isArray(req.body?.history) ? req.body.history.slice(-8).flatMap((turn: {role?:unknown;text?:unknown;sceneRef?:unknown;created?:unknown},i: number)=>{
       const body=clean(turn?.text,400);
       if (!body || !['user','assistant'].includes(String(turn?.role))) return [];
-      const message=author(turn.role==='assistant'?'ai':'human',body,i);
+      const created=typeof turn.created==='number' && turn.created>=now-7*86400_000 && turn.created<=now ? turn.created : now;
+      const message=author(turn.role==='assistant'?'ai':'human',body,i,created);
       if (message.kind==='ai') message.scene=replayScene(turn.sceneRef,flight)?.scene;
       return [message];
     }) : [];
-    const pictureRequested=requestsReplayPicture(text);
-    const output=await generateMoment({station:landing.station,kind:'chat',channel:'you',history:turns,
-      source:author('human',text,turns.length),replay:true,pictureRequested,currentLandingNote:current||undefined,
+    const pictureRequested=update ? req.body?.includePicture===true : requestsReplayPicture(text);
+    const output=await generateMoment({station:landing.station,kind:update?'update':'chat',channel:'you',history:turns,
+      source:update ? undefined : author('human',text,turns.length),replay:true,pictureRequested,currentLandingNote:current||undefined,
       previousLandingNote:previous && privateNoteContext(previous.text),
     });
     const scene=output.scene || (pictureRequested ? [...turns].reverse().find(turn=>turn.scene)?.scene : undefined);
-    return res.json({ text:output.text,pictureRequested,
+    return res.json({ text:output.text,pictureRequested,created:Date.now(),
       sceneRef:scene ? signReplayScene(flight,scene,pictureRequested) : undefined,
       note:current ? {kind:'current'} : previous ? {kind:'previous',arrived:previous.arrived} : {kind:'none'},
     });
-  } catch { return res.status(502).json({error:'這次未能生成回覆，請再試一次。'}); }
+  } catch { return res.status(502).json({error:update?'這次沒有產生新的旅程近況。':'這次未能生成回覆，請再試一次。'}); }
 });
 
 replayExtendedRoutes.post('/picture',async (req,res) => {

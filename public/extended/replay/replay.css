@@ -24,6 +24,7 @@
 .replay .replay-chat .messages:empty{display:none}
 .replay .replay-chat .photo-card img{max-height:360px}
 .replay .replay-chat .photo-retry{margin-top:7px}
+.replay #replay-share[aria-pressed="true"]{background:var(--orb);border-color:var(--accent2)}
 .replay .replay-chat .quick-row{margin-top:12px}
 .replay .replay-chat .feedback{margin:7px 0 0}
 .replay .replay-chat .feedback:empty{display:none}
