@@ -46,9 +46,10 @@ export async function generateMoment(args: {
   const now = Date.now();
   const timezone = args.station.timezone;
   const localTime = localClock(timezone, now);
+  const exactClock = localTime?.slice(-5);
   const clockAnswerProvided = Boolean(args.replay && args.source && /(?:現在|此刻|當地|你那[裡里邊]).{0,8}(?:幾點|幾時)|幾點了/u.test(args.source.text));
   const clockAnswer = clockAnswerProvided
-    ? localTime ? `我這裡現在 ${localTime.slice(-5)}。` : '我這裡暫時無法確認當地時間。'
+    ? exactClock ? `我這裡現在 ${exactClock}。` : '我這裡暫時無法確認當地時間。'
     : '';
   const context = {
     replyTo: args.source ? { authorType: args.source.kind, text: args.source.text } : null,
@@ -84,7 +85,8 @@ export async function generateMoment(args: {
   });
   const data = JSON.parse(result.choices[0]?.message.content || '{}');
   const source = data?.scene || {};
-  const text = clockAnswer + clamp(data?.text, 140-clockAnswer.length);
+  const reply = clamp(data?.text, 140-clockAnswer.length);
+  const text = clockAnswerProvided && exactClock && reply.includes(exactClock) ? reply : clockAnswer + reply;
   if (!text) throw new Error('Extended reply is empty');
   const scene: Scene = {
     activity: activities.includes(source.activity) ? source.activity : 'walk',
