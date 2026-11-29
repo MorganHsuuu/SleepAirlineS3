@@ -7,11 +7,12 @@ import { TERMINAL_001_ROSTER } from '../flight/tracking';
 import { getNotionClient, isNotionConfigured, readFirstFileUrl } from '../notion/client';
 import { getArchivedLandingScenery } from '../notion/landscape-images';
 import { parseFlight } from '../notion/flights';
-import { uploadImageToNotion } from '../notion/notion-file-upload';
+import { attachFileUploadToProperty, uploadImageToNotion } from '../notion/notion-file-upload';
 import { findPassenger } from '../pairing/notion-store';
-import { type Message, type Scene, type Station } from './model';
+import { type Message, type Station } from './model';
 import { generateMoment, generatePicture, localClock } from './prompts';
 import { demoChat } from './demo-chat';
+import { getReplayLogEntry, readReplayLog, replayLogId, replayPictureProperty, writeReplayLog, type ReplayLogEntry } from './replay-log';
 
 const router = Router();
 const cookieName = 'sa_extended_personal';
@@ -384,6 +385,7 @@ replayExtendedRoutes.use((req,res,next) => {
   }
   const participant=TERMINAL_001_ROSTER.find(row=>row.name==='P4');
   if (!participant || !isReady()) return res.status(503).json({error:'暫時無法連接 Notion 航班。'});
+  if (!replayLogId()) return res.status(503).json({error:'這個部署尚未連接 Notion 試聊紀錄。'});
   res.locals.replayUser={passengerId:participant.passengerId,alias:'P4'} satisfies Identity;
   return next();
 });
@@ -430,6 +432,28 @@ function replayPhotoUrl(value: string|undefined) {
   } catch { return null; }
 }
 
+async function downloadReplayPhoto(image: URL) {
+  const limit=4_000_000;
+  const result=await fetch(image,{redirect:'error',signal:AbortSignal.timeout(10_000)});
+  const mime=result.headers.get('content-type')?.split(';')[0];
+  if (!result.ok || !result.body || !mime || !['image/jpeg','image/png','image/webp'].includes(mime) ||
+      Number(result.headers.get('content-length'))>limit) {
+    await result.body?.cancel();
+    return null;
+  }
+  const reader=result.body.getReader();
+  const chunks: Buffer[]=[];
+  let size=0;
+  for (;;) {
+    const {value,done}=await reader.read();
+    if (done) break;
+    size+=value.byteLength;
+    if (size>limit) { await reader.cancel();return null; }
+    chunks.push(Buffer.from(value));
+  }
+  return { mime,bytes:Buffer.concat(chunks,size) };
+}
+
 replayExtendedRoutes.get('/photo',async (req,res) => {
   const user=res.locals.replayUser as Identity;
   try {
@@ -443,25 +467,8 @@ replayExtendedRoutes.get('/photo',async (req,res) => {
       }
     }
     if (!image) return res.sendStatus(404);
-    const limit=4_000_000;
-    const result=await fetch(image,{redirect:'error',signal:AbortSignal.timeout(10_000)});
-    const mime=result.headers.get('content-type')?.split(';')[0];
-    if (!result.ok || !result.body || !mime || !['image/jpeg','image/png','image/webp'].includes(mime) ||
-        Number(result.headers.get('content-length'))>limit) {
-      await result.body?.cancel();
-      return res.sendStatus(404);
-    }
-    const reader=result.body.getReader();
-    const chunks: Buffer[]=[];
-    let size=0;
-    for (;;) {
-      const {value,done}=await reader.read();
-      if (done) break;
-      size+=value.byteLength;
-      if (size>limit) { await reader.cancel();return res.sendStatus(404); }
-      chunks.push(Buffer.from(value));
-    }
-    return res.set('X-Content-Type-Options','nosniff').type(mime).send(Buffer.concat(chunks,size));
+    const photo=await downloadReplayPhoto(image);
+    return photo ? res.set('X-Content-Type-Options','nosniff').type(photo.mime).send(photo.bytes) : res.sendStatus(404);
   } catch { return res.sendStatus(502); }
 });
 
@@ -492,23 +499,40 @@ function privateNoteContext(value: string) {
   return clean(value,850).replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\bPAX-[a-z0-9]+\b|(?:\+886[-\s]?)?09\d{2}[-\s]?\d{3}[-\s]?\d{3}\b/gi,'〔已省略〕');
 }
 
-type ReplayScene = { flight: string; scene: Scene; picture: boolean; expires: number };
+const replayFlightKey = (pageId: string) => hash('p4-replay:'+pageId);
+const pendingReplayTurns = new Map<string,Promise<ReplayLogEntry>>();
+const pendingReplayPictures = new Map<string,Promise<Buffer>>();
 
-function signReplayScene(flight: string, scene: Scene, picture: boolean) {
-  const expires=Date.now()+60*60_000;
-  const payload=Buffer.from(JSON.stringify({flight,scene,picture,expires} satisfies ReplayScene)).toString('base64url');
-  return payload+'.'+signature('replay-scene:'+payload);
+function replayTurnData(entry: ReplayLogEntry, flight: string) {
+  return {
+    recordId:entry.id, message:entry.message, text:entry.reply, created:entry.created, proactive:entry.proactive,
+    pictureRequested:entry.wantsPicture, pictureAvailable:Boolean(entry.scene),
+    note:entry.note,
+    ...(entry.picture ? {picture:'/api/extended/replay/saved-picture?'+new URLSearchParams({flight,id:entry.id})} : {}),
+  };
 }
 
-function replayScene(value: unknown, flight: unknown): ReplayScene | null {
-  if (typeof value!=='string' || value.length>4096 || !/^[\w-]+\.[a-f0-9]{64}$/.test(value)) return null;
-  const [payload,mac]=value.split('.');
-  if (!equal(signature('replay-scene:'+payload),mac)) return null;
+replayExtendedRoutes.get('/history',async (req,res) => {
   try {
-    const data=JSON.parse(Buffer.from(payload,'base64url').toString('utf8')) as ReplayScene;
-    return data.flight===flight && data.expires>Date.now() ? data : null;
-  } catch { return null; }
-}
+    const flight=req.query.flight;
+    if (typeof flight!=='string') return res.sendStatus(400);
+    const journey=await resolveJourney(res.locals.replayUser,flight);
+    if (!journey) return res.sendStatus(404);
+    const entries=await readReplayLog(replayFlightKey(journey.flight.notionId));
+    return res.json({entries:entries.map(entry=>replayTurnData(entry,flight))});
+  } catch { return res.status(502).json({error:'暫時讀不到 Notion 的試聊紀錄。'}); }
+});
+
+replayExtendedRoutes.get('/saved-picture',async (req,res) => {
+  try {
+    const journey=await resolveJourney(res.locals.replayUser,req.query.flight);
+    if (!journey) return res.sendStatus(404);
+    const entry=await getReplayLogEntry(replayFlightKey(journey.flight.notionId),req.query.id);
+    const url=replayPhotoUrl(entry?.picture);
+    const photo=url ? await downloadReplayPhoto(url) : null;
+    return photo ? res.set('X-Content-Type-Options','nosniff').type(photo.mime).send(photo.bytes) : res.sendStatus(404);
+  } catch { return res.sendStatus(502); }
+});
 
 function requestsReplayPicture(text: string) {
   const wants=/(?:拍|傳|发|發|分享|生成|生|給我|看看|想看).{0,12}(?:照片|相片|图片|圖片|張圖|張照)|拍照|傳圖|發圖|生圖/u;
@@ -519,61 +543,93 @@ function requestsReplayPicture(text: string) {
 replayExtendedRoutes.post('/chat',async (req,res) => {
   const update=req.body?.mode==='update';
   const text=clean(req.body?.message,400);
+  const {flight,key}=req.body || {};
   if (!text && !update) return res.status(400).json({error:'請先寫一句訊息。'});
+  if (typeof flight!=='string' || typeof key!=='string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(key)) {
+    return res.status(400).json({error:'這則訊息的識別碼錯誤，請重新載入試聊。'});
+  }
   if (!openAiApiKey()) return res.status(503).json({error:'這個部署沒有啟用 AI。'});
   try {
-    const flight=req.body?.flight;
     const journey=await resolveJourney(res.locals.replayUser,flight);
     if (!journey?.station) return res.status(404).json({error:'找不到可以試聊的航班。'});
     const landing={...journey,station:journey.station};
     if (update && !localClock(landing.station.timezone,Date.now())) {
       return res.status(409).json({error:'這一站的當地時間尚未確認。'});
     }
-    const { note }=await history(landing);
-    const current=privateNoteContext(note);
-    const previous=current ? undefined : await earlierReplayNote(landing);
-    const now=Date.now();
-    const author=(kind: Message['kind'],body: string,index: number,created=now): Message=>({
-      id:String(index),kind,text:body,member:kind==='ai'?'P4 的平行自己':'你',
-      channel:'you',owner:'you',station:landing.station.id,created,
-    });
-    const turns: Message[]=Array.isArray(req.body?.history) ? req.body.history.slice(-8).flatMap((turn: {role?:unknown;text?:unknown;sceneRef?:unknown;created?:unknown},i: number)=>{
-      const body=clean(turn?.text,400);
-      if (!body || !['user','assistant'].includes(String(turn?.role))) return [];
-      const created=typeof turn.created==='number' && turn.created>=now-7*86400_000 && turn.created<=now ? turn.created : now;
-      const message=author(turn.role==='assistant'?'ai':'human',body,i,created);
-      if (message.kind==='ai') message.scene=replayScene(turn.sceneRef,flight)?.scene;
-      return [message];
-    }) : [];
-    const pictureRequested=update ? req.body?.includePicture===true : requestsReplayPicture(text);
-    const output=await generateMoment({station:landing.station,kind:update?'update':'chat',channel:'you',history:turns,
-      source:update ? undefined : author('human',text,turns.length),replay:true,pictureRequested,currentLandingNote:current||undefined,
-      previousLandingNote:previous && privateNoteContext(previous.text),
-    });
-    const scene=output.scene || (pictureRequested ? [...turns].reverse().find(turn=>turn.scene)?.scene : undefined);
-    return res.json({ text:output.text,pictureRequested,created:Date.now(),
-      sceneRef:scene ? signReplayScene(flight,scene,pictureRequested) : undefined,
-      note:current ? {kind:'current'} : previous ? {kind:'previous',arrived:previous.arrived} : {kind:'none'},
-    });
-  } catch { return res.status(502).json({error:update?'這次沒有產生新的旅程近況。':'這次未能生成回覆，請再試一次。'}); }
+    const flightKey=replayFlightKey(landing.flight.notionId);
+    const lock=flightKey+':'+key;
+    let pending=pendingReplayTurns.get(lock);
+    if (!pending) {
+      const pictureRequested=update ? req.body?.includePicture===true : requestsReplayPicture(text);
+      pending=saveReplayTurn(landing,flightKey,key,text,update,pictureRequested);
+      pendingReplayTurns.set(lock,pending);
+    }
+    try { return res.json(replayTurnData(await pending,flight)); }
+    finally { if (pendingReplayTurns.get(lock)===pending) pendingReplayTurns.delete(lock); }
+  } catch { return res.status(502).json({error:update?'暫時沒有存下新的旅程近況。':'這則訊息未能完成並存入 Notion，請重試。'}); }
 });
 
+async function saveReplayTurn(landing: Landing, flightKey: string, key: string, text: string, update: boolean, pictureRequested: boolean) {
+  const [saved]=await readReplayLog(flightKey,1,key);
+  if (saved) return saved;
+  const [entries,landingData]=await Promise.all([readReplayLog(flightKey,8),history(landing)]);
+  const current=privateNoteContext(landingData.note);
+  const previous=current ? undefined : await earlierReplayNote(landing);
+  const author=(kind: Message['kind'],body: string,id: string,created: number): Message=>({
+    id,kind,text:body,member:kind==='ai'?'P4 的平行自己':'你',
+    channel:'you',owner:'you',station:landing.station.id,created,
+  });
+  const turns=entries.flatMap(entry=>{
+    const reply={...author('ai',entry.reply,entry.key+'-ai',entry.created),scene:entry.scene};
+    return entry.message ? [author('human',entry.message,entry.key+'-you',entry.created),reply] : [reply];
+  });
+  const output=await generateMoment({
+    station:landing.station,kind:update?'update':'chat',channel:'you',history:turns,
+    source:update ? undefined : author('human',text,key+'-you',Date.now()),
+    replay:true,pictureRequested,currentLandingNote:current||undefined,previousLandingNote:previous && privateNoteContext(previous.text),
+  });
+  const scene=output.scene || (pictureRequested ? [...turns].reverse().find(turn=>turn.scene)?.scene : undefined);
+  const title=[landing.station.name,landing.station.country].filter(Boolean).join('・')+(update?' · 主動分享':' · 對話');
+  return writeReplayLog(flightKey,title,{key,created:Date.now(),proactive:update,message:update?'':text,
+    reply:output.text,wantsPicture:pictureRequested,scene,
+    note:current ? {kind:'current'} : previous ? {kind:'previous',arrived:previous.arrived} : {kind:'none'},
+  });
+}
+
 replayExtendedRoutes.post('/picture',async (req,res) => {
-  const {flight,sceneRef}=req.body || {};
-  const approved=replayScene(sceneRef,flight);
-  if (!approved?.picture) return res.status(400).json({error:'這張圖的連結已失效，請再傳一次照片請求。'});
-  if (!openAiApiKey()) return res.status(503).json({error:'這個部署沒有啟用 AI。'});
+  const {flight,recordId}=req.body || {};
   try {
     const journey=await resolveJourney(res.locals.replayUser,flight);
     if (!journey?.station) return res.status(404).json({error:'找不到這張照片的航班。'});
-    const encoded=await generatePicture(journey.station,{scene:approved.scene});
-    const photo=Buffer.from(encoded,'base64');
-    if (photo.length>4_000_000 || photo[0]!==255 || photo[1]!==216 || photo[2]!==255) {
-      return res.status(502).json({error:'照片未能載入，請再試一次。'});
+    const entry=await getReplayLogEntry(replayFlightKey(journey.flight.notionId),recordId);
+    if (!entry?.wantsPicture || !entry.scene) return res.status(400).json({error:'找不到這則照片請求。'});
+    const saved=replayPhotoUrl(entry.picture);
+    if (saved) {
+      const photo=await downloadReplayPhoto(saved);
+      if (!photo) return res.status(502).json({error:'暫時無法讀取這張 Notion 照片。'});
+      return res.set('X-Content-Type-Options','nosniff').type(photo.mime).send(photo.bytes);
     }
-    return res.set('X-Content-Type-Options','nosniff').type('jpeg').send(photo);
+    if (!openAiApiKey()) return res.status(503).json({error:'這個部署沒有啟用 AI。'});
+    let pending=pendingReplayPictures.get(entry.id);
+    if (!pending) {
+      pending=saveReplayPicture(journey.station,entry);
+      pendingReplayPictures.set(entry.id,pending);
+    }
+    try { return res.set('X-Content-Type-Options','nosniff').type('jpeg').send(await pending); }
+    finally { if (pendingReplayPictures.get(entry.id)===pending) pendingReplayPictures.delete(entry.id); }
   } catch (error) {
     console.warn('[extended/replay] picture failed',(error as {status?:number}).status || 'local');
-    return res.status(502).json({error:'這張照片暫時沒生成成功。'});
+    return res.status(502).json({error:'這張照片還沒存進 Notion，可以再試一次。'});
   }
 });
+
+async function saveReplayPicture(station: Station, entry: ReplayLogEntry) {
+  const photo=Buffer.from(await generatePicture(station,{scene:entry.scene}),'base64');
+  if (photo.length>4_000_000 || photo[0]!==255 || photo[1]!==216 || photo[2]!==255) {
+    throw new Error('Invalid replay picture');
+  }
+  const filename='extended-replay-'+entry.id+'.jpg';
+  const upload=await uploadImageToNotion(photo,filename,'image/jpeg');
+  await attachFileUploadToProperty(entry.id,replayPictureProperty,upload,filename);
+  return photo;
+}
