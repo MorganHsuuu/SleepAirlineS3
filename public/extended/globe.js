@@ -17,7 +17,7 @@ window.ExtendedGlobe = function (select) {
   let edgeFade = '';
 
   // The bundled Natural Earth GeoJSON uses RFC 7946 winding. D3 expects the reverse.
-  fetch('../countries.geojson').then((r) => {
+  fetch('/countries.geojson').then((r) => {
     if (!r.ok) throw new Error('map');
     return r.json();
   }).then((data) => {

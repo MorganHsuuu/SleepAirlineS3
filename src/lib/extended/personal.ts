@@ -3,6 +3,7 @@ import { Router, type Request } from 'express';
 import { CITIES } from '../../data/cities';
 import { openAiApiKey } from '../ai/openai-env';
 import { loadPreviousArrivalStory } from '../flight/arrival-story';
+import { TERMINAL_001_ROSTER } from '../flight/tracking';
 import { getNotionClient, isNotionConfigured, readFirstFileUrl } from '../notion/client';
 import { getArchivedLandingScenery } from '../notion/landscape-images';
 import { parseFlight } from '../notion/flights';
@@ -368,3 +369,154 @@ router.post('/photo',async (req,res) => {
   } catch { return res.status(503).json({error:'照片沒能儲存，請稍後再試。'}); }
 });
 export default router;
+
+// This route is enabled only on a dedicated Vercel deployment whose generated URL requires Vercel Authentication.
+export const replayExtendedRoutes = Router();
+
+replayExtendedRoutes.use((req,res,next) => {
+  res.set({ 'Cache-Control':'private, no-store', 'Referrer-Policy':'no-referrer', 'X-Robots-Tag':'noindex, nofollow' });
+  const deploymentHost=process.env.VERCEL_URL;
+  if (process.env.P4_REPLAY_PREVIEW!=='1' || !deploymentHost?.endsWith('.vercel.app') || req.get('host')!==deploymentHost) {
+    return res.status(404).json({error:'這個網址沒有開放 P4 回放。'});
+  }
+  if (req.method==='POST' && (req.get('origin')!==`https://${deploymentHost}` || !req.is('application/json'))) {
+    return res.status(403).json({error:'請從這個回放頁面送出訊息。'});
+  }
+  const participant=TERMINAL_001_ROSTER.find(row=>row.name==='P4');
+  if (!participant || !isReady()) return res.status(503).json({error:'暫時無法連接 Notion 航班。'});
+  res.locals.replayUser={passengerId:participant.passengerId,alias:'P4'} satisfies Identity;
+  return next();
+});
+
+replayExtendedRoutes.get('/flights',async (_req,res) => {
+  const user=res.locals.replayUser as Identity;
+  try {
+    const items=[];
+    let cursor: string|undefined;
+    do {
+      const page=await getNotionClient().databases.query({
+        database_id:process.env.NOTION_DASHBOARD_DB_ID!, start_cursor:cursor, page_size:100,
+        filter:{and:[
+          {property:'Passenger ID',rich_text:{equals:user.passengerId}},
+          {property:'Status',select:{equals:'landed'}},
+          {property:'Landing Time',date:{is_not_empty:true}},
+        ]},
+        sorts:[{property:'Landing Time',direction:'descending'}],
+      });
+      for (const row of page.results) {
+        const journey=ownJourney(row,user);
+        if (!journey) continue;
+        const {flight,station,label}=journey;
+        const id=journeyReference(user,flight.notionId);
+        const departed=Date.parse(flight.takeoffTime);
+        items.push({ ...label,id,departed:Number.isFinite(departed)?departed:null,
+          originName:(flight.departureLocation||'').split(/[,，]/)[0].trim(),
+          lat:station?.lat,lon:station?.lon,origin:station?.origin,
+          photo:'/api/extended/replay/photo?ref='+encodeURIComponent(id),
+        });
+      }
+      cursor=page.next_cursor||undefined;
+    } while (cursor);
+    return res.json({items,ai:Boolean(openAiApiKey())});
+  } catch { return res.status(502).json({error:'暫時讀不到 P4 的航班。'}); }
+});
+
+function replayPhotoUrl(value: string|undefined) {
+  if (!value) return null;
+  try {
+    const url=new URL(value);
+    return url.protocol==='https:' && !url.username && !url.password &&
+      /(^|\.)(notion\.so|notionusercontent\.com|amazonaws\.com|blob\.core\.windows\.net)$/i.test(url.hostname) ? url : null;
+  } catch { return null; }
+}
+
+replayExtendedRoutes.get('/photo',async (req,res) => {
+  const user=res.locals.replayUser as Identity;
+  try {
+    const journey=await resolveJourney(user,req.query.ref);
+    if (!journey) return res.sendStatus(404);
+    let image=replayPhotoUrl(journey.image);
+    if (!image) {
+      const archived=await getArchivedLandingScenery(journey.flight.flightId).catch(()=>null);
+      if (archived?.flightId===journey.flight.flightId && (!archived.passengerId || archived.passengerId===user.passengerId)) {
+        image=replayPhotoUrl(archived.imageUrl);
+      }
+    }
+    if (!image) return res.sendStatus(404);
+    const limit=4_000_000;
+    const result=await fetch(image,{redirect:'error',signal:AbortSignal.timeout(10_000)});
+    const mime=result.headers.get('content-type')?.split(';')[0];
+    if (!result.ok || !result.body || !mime || !['image/jpeg','image/png','image/webp'].includes(mime) ||
+        Number(result.headers.get('content-length'))>limit) {
+      await result.body?.cancel();
+      return res.sendStatus(404);
+    }
+    const reader=result.body.getReader();
+    const chunks: Buffer[]=[];
+    let size=0;
+    for (;;) {
+      const {value,done}=await reader.read();
+      if (done) break;
+      size+=value.byteLength;
+      if (size>limit) { await reader.cancel();return res.sendStatus(404); }
+      chunks.push(Buffer.from(value));
+    }
+    return res.set('X-Content-Type-Options','nosniff').type(mime).send(Buffer.concat(chunks,size));
+  } catch { return res.sendStatus(502); }
+});
+
+async function earlierReplayNote(landing: Landing) {
+  let cursor: string|undefined;
+  do {
+    const page=await getNotionClient().databases.query({
+      database_id:process.env.NOTION_DASHBOARD_DB_ID!,start_cursor:cursor,page_size:20,
+      sorts:[{property:'Landing Time',direction:'descending'}],
+      filter:{and:[
+        {property:'Passenger ID',rich_text:{equals:landing.flight.passengerId}},
+        {property:'Status',select:{equals:'landed'}},
+        {property:'Landing Time',date:{before:new Date(landing.label.arrived).toISOString()}},
+      ]},
+    });
+    for (const row of page.results) {
+      if (!('properties' in row)) continue;
+      const flight=parseFlight(row as unknown as Record<string,unknown>);
+      if (flight.passengerId!==landing.flight.passengerId || flight.notionId===landing.flight.notionId) continue;
+      const data=await notesAndHistory(row.id,plain((row.properties as Props)['Immigration Note']?.rich_text));
+      if (data.note.trim()) return {text:data.note,arrived:Date.parse(flight.landingTime||'')};
+    }
+    cursor=page.next_cursor||undefined;
+  } while(cursor);
+}
+
+function privateNoteContext(value: string) {
+  return clean(value,850).replace(/https?:\/\/\S+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\bPAX-[a-z0-9]+\b|(?:\+886[-\s]?)?09\d{2}[-\s]?\d{3}[-\s]?\d{3}\b/gi,'〔已省略〕');
+}
+
+replayExtendedRoutes.post('/chat',async (req,res) => {
+  const text=clean(req.body?.message,400);
+  if (!text) return res.status(400).json({error:'請先寫一句訊息。'});
+  if (!openAiApiKey()) return res.status(503).json({error:'這個部署沒有啟用 AI。'});
+  try {
+    const journey=await resolveJourney(res.locals.replayUser,req.body?.flight);
+    if (!journey?.station) return res.status(404).json({error:'找不到可以試聊的航班。'});
+    const landing={...journey,station:journey.station};
+    const { note }=await history(landing);
+    const current=privateNoteContext(note);
+    const previous=current ? undefined : await earlierReplayNote(landing);
+    const author=(kind: Message['kind'],body: string,index: number): Message=>({
+      id:String(index),kind,text:body,member:kind==='ai'?'P4 的平行自己':'你',
+      channel:'you',owner:'you',station:landing.station.id,created:Date.now(),
+    });
+    const turns: Message[]=Array.isArray(req.body?.history) ? req.body.history.slice(-8).flatMap((turn: {role?:unknown;text?:unknown},i: number)=>{
+      const body=clean(turn?.text,400);
+      return body && (turn?.role==='user' || turn?.role==='assistant') ? [author(turn.role==='user'?'human':'ai',body,i)] : [];
+    }) : [];
+    const output=await generateMoment({station:landing.station,kind:'chat',channel:'you',history:turns,
+      source:author('human',text,turns.length),replay:true,currentLandingNote:current||undefined,
+      previousLandingNote:previous && privateNoteContext(previous.text),
+    });
+    return res.json({ text:output.text,
+      note:current ? {kind:'current'} : previous ? {kind:'previous',arrived:previous.arrived} : {kind:'none'},
+    });
+  } catch { return res.status(502).json({error:'這次未能生成回覆，請再試一次。'}); }
+});

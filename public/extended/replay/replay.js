@@ -1,0 +1,254 @@
+'use strict';
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, content) => {
+  const node=document.createElement(tag);
+  if(cls) node.className=cls;
+  if(content!=null) node.textContent=content;
+  return node;
+};
+const icon = (name) => {
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg');
+  const use=document.createElementNS(ns,'use');
+  svg.setAttribute('class','icon');svg.setAttribute('aria-hidden','true');
+  use.setAttribute('href','#i-'+name);svg.append(use);
+  return svg;
+};
+
+function timeString(at,timezone,includeDay=false) {
+  if(!Number.isFinite(at)) return '';
+  try {
+    return new Intl.DateTimeFormat('zh-TW',{
+      timeZone:timezone||undefined,hour:'2-digit',minute:'2-digit',hourCycle:'h23',
+      ...(includeDay?{month:'numeric',day:'numeric'}:{}),
+    }).format(at);
+  } catch { return ''; }
+}
+
+function photoCard(url,landing=false) {
+  const wrap=el('div');
+  const btn=el('button','photo-card');
+  btn.type='button';btn.setAttribute('aria-label','放大旅行照片');
+  const photo=el('img');photo.alt=landing?'這次降落的照片':'旅行訊息的照片';photo.decoding='async';
+  photo.addEventListener('error',()=>{wrap.replaceChildren(el('p','empty-photo','這趟航班目前沒有降落照片。'));},{once:true});
+  photo.src=url;
+  btn.append(photo,icon('expand'));
+  btn.onclick=() => { $('lightbox-image').src=url;$('lightbox').showModal(); };
+  wrap.append(btn,el('span','photo-label',landing?'降落風景':'AI 生成照片'));
+  return wrap;
+}
+
+function makeEntry(item) {
+  const entry=el('button','glass timeline-entry');
+  entry.type='button'; entry.dataset.reference=item.reference;
+  entry.setAttribute('aria-pressed',String(archive?.item.reference===item.reference));
+  entry.setAttribute('aria-label',item.name+'，'+timelineDay(item.arrived).title+'降落，打開旅程');
+  entry.onclick=()=>openJourney(item);
+  const preview=el('span','timeline-preview'), empty=el('span','timeline-placeholder');
+  empty.append(icon('photo'));
+  preview.append(empty);
+  const unavailable=()=>empty.append(el('span','','沒有降落照片'));
+  if(item.photo&&!missingPhotos.has(item.reference)) {
+    const picture=el('img');picture.alt='';picture.loading='lazy';picture.decoding='async';
+    picture.addEventListener('load',()=>{empty.hidden=true;},{once:true});
+    picture.addEventListener('error',()=>{missingPhotos.add(item.reference);picture.remove();unavailable();},{once:true});
+    picture.src=item.photo;
+    preview.append(picture);
+  } else unavailable();
+  const copy=el('span','timeline-copy');
+  copy.append(el('strong','',item.name),el('small','',item.country),
+    el('small','timeline-time',(timeString(item.arrived,item.timezone)||'')+(item.timezone?' 目的地時間':' 降落')));
+  entry.append(preview,copy,icon('arrow'));
+  return entry;
+}
+
+const timelineItems = [];
+const missingPhotos = new Set();
+const taipei = 'Asia/Taipei';
+let activeIndex=0, archive=null;
+const globe = window.ExtendedGlobe(scrollToLanding);
+const daysInTaipei = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,year:'numeric',month:'numeric',day:'numeric',weekday:'short'});
+const fullDateInTaipei = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,year:'numeric',month:'numeric',day:'numeric'});
+const chatThreads = new Map();
+let chatStatus = null;
+
+function renderReplayChat(item) {
+  const chat = chatThreads.get(item.id);
+  $('replay-chat-controls').hidden = false;
+  const note = chat.note;
+  const source = note?.kind === 'current' ? '參考這趟的降落筆記'
+    : note?.kind === 'previous' ? '參考 '+fullDateInTaipei.format(note.arrived)+' 的筆記'
+    : note ? '依這趟航班續寫' : '';
+  $('replay-chat-caption').textContent = ['AI 旅伴',source].filter(Boolean).join(' · ');
+  const disabled = !chatStatus?.ready || !Number.isFinite(item.lat) || Boolean(chat.pending);
+  for (const id of ['replay-ask','replay-send','replay-message']) $(id).disabled = disabled;
+  $('replay-message').value = chat.draft;
+  $('replay-chat-feedback').textContent = chat.error || (chat.pending ? '正在回覆…' : '')
+    || (chatStatus?.message || (!Number.isFinite(item.lat) ? '這趟航班沒有可供試聊的目的地。' : ''));
+  const messages = $('replay-messages');
+  const turns = chat.pending ? [...chat.turns,{role:'user',text:chat.pending}] : chat.turns;
+  messages.replaceChildren(...turns.map(({role,text})=>{
+    const mine = role === 'user';
+    const row = el('div',mine ? 'message mine' : 'message');
+    const avatar = el('span','avatar');
+    avatar.append(icon(mine ? 'user' : 'spark'));
+    avatar.setAttribute('aria-hidden','true');
+    const pack = el('div','pack'), bubble = el('div','bubble');
+    bubble.append(el('p','',text));
+    pack.append(el('div','metadata',mine ? '你' : 'AI 分身'),bubble);
+    row.append(avatar,pack);
+    return row;
+  }));
+  messages.scrollTop = messages.scrollHeight;
+}
+
+async function sendReplayMessage(text) {
+  const item = archive.item, chat = chatThreads.get(item.id);
+  const message = text.trim();
+  if (!chatStatus?.ready || chat.pending || !message) return;
+  chat.pending = message;
+  chat.draft = '';
+  chat.error = '';
+  renderReplayChat(item);
+  try {
+    const response = await fetch('/api/extended/replay/chat',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({flight:item.id,message,history:chat.turns.slice(-8)}),
+    });
+    const data = await response.json();
+    if (!response.ok || typeof data.text !== 'string' || !data.text.trim()) {
+      chat.error = data.error || '這次未能生成回覆，請再試一次。';
+      chat.draft = message;
+    } else {
+      chat.note = data.note;
+      chat.turns.push({role:'user',text:message},{role:'assistant',text:data.text});
+    }
+  } catch {
+    chat.error = '無法連接試聊，請再試一次。';
+    chat.draft = message;
+  } finally {
+    chat.pending = '';
+    if (archive.item.id === item.id) renderReplayChat(item);
+  }
+}
+
+function timelineDay(at) {
+  const fields=Object.fromEntries(daysInTaipei.formatToParts(at).map((part)=>[part.type,part.value]));
+  return {key:fields.year+'-'+fields.month+'-'+fields.day,title:fields.month+'月'+fields.day+'日',year:fields.year+' · '+fields.weekday};
+}
+function scrollToLanding() {
+  const behavior=matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth';
+  $('conversation').scrollIntoView({block:'start',behavior});
+  $('chat-scroll').focus({preventScroll:true});
+}
+function renderTimeline() {
+  const days=new Map();
+  for(const item of timelineItems) {
+    const date=timelineDay(item.arrived);
+    if(!days.has(date.key)) days.set(date.key,{...date,items:[]});
+    days.get(date.key).items.push(item);
+  }
+  $('timeline-days').replaceChildren(...[...days.values()].map((day)=>{
+    const heading=el('h3','timeline-date',day.title);
+    heading.append(el('small','',day.year));
+    const entries=el('div','timeline-entries');
+    entries.append(...day.items.map(makeEntry));
+    const row=el('div','timeline-day');
+    row.append(heading,entries);
+    return row;
+  }));
+}
+function choiceState() {
+  for(const button of $('timeline-days').querySelectorAll('.timeline-entry')) {
+    button.setAttribute('aria-pressed',String(button.dataset.reference===archive.item.reference));
+  }
+}
+
+function routeDetails(item) {
+  const route=el('div','route-meta');
+  if(item.originName||item.departed) {
+    const from=el('div','route-stop');
+    from.append(el('small','','出發'),
+      el('strong','',item.originName||''),
+      el('small','',item.departed?timeString(item.departed,taipei,true)+' 台灣時間':''));
+    route.append(from,icon('plane'));
+  }
+  const to=el('div','route-stop');
+  to.append(
+    el('small','','降落'),
+    el('strong','',item.name),
+    el('small','',timeString(item.arrived,item.timezone||taipei,true)+(item.timezone?' 當地時間':' 台灣時間')),
+  );
+  route.append(to);
+  return route;
+}
+function openJourney(item, move=true) {
+  activeIndex=timelineItems.indexOf(item);
+  if(activeIndex<0) return;
+  archive={item};
+  const location=[item.name,item.country].filter(Boolean).join('・');
+  const shownDate=fullDateInTaipei.format(item.arrived);
+  $('chat-place').textContent=location;
+  $('chat-date').firstElementChild.textContent=shownDate+' · 台灣時間';
+  $('station-name').textContent=item.name;
+  $('station-detail').textContent=timeString(item.arrived,item.timezone||taipei,true)+(item.timezone?' 當地時間降落':' 台灣時間降落');
+  $('route-meta').replaceChildren(routeDetails(item));
+  const holder=$('landing-photo');
+  if(item.photo) {
+    const figure=el('div','landing-card'), heading=el('h3');
+    heading.append(icon('photo'),'這次降落的照片');
+    figure.append(heading,photoCard(item.photo,true));
+    holder.replaceChildren(figure);
+  } else {
+    holder.replaceChildren(el('p','empty-photo',item.photoState==='unavailable'?'這趟航班的照片未能取得。':'這趟航班沒有保存降落照片。'));
+  }
+  const older=$('older-landing'), newer=$('newer-landing');
+  older.disabled=activeIndex>=timelineItems.length-1;
+  newer.disabled=activeIndex<=0;
+  $('replay-status').textContent=(activeIndex+1)+' / '+timelineItems.length;
+  const mappable=Number.isFinite(item.lat)&&Number.isFinite(item.lon);
+  const station=mappable?{...item,member:'P4',story:{text:timeString(item.arrived,item.timezone||taipei,true)+' 降落至'+item.name+'。'}}:null;
+  $('station-card').disabled=false;
+  $('station-card').onclick=()=>{ if(station) globe.focus(station);scrollToLanding(); };
+  globe.set(station?[station]:[],station?.id);
+  if(station) globe.focus(station);
+  choiceState();
+  renderReplayChat(item);
+  if(move) scrollToLanding();
+}
+$('older-landing').onclick=()=>openJourney(timelineItems[activeIndex+1],false);
+$('newer-landing').onclick=()=>openJourney(timelineItems[activeIndex-1],false);
+$('lightbox').querySelector('[data-close]').onclick=()=>$('lightbox').close();
+const theme=$('theme');
+function applyTheme(night) {
+  document.body.dataset.theme=night?'night':'day';
+  theme.replaceChildren(icon(night?'sun':'moon'));
+  theme.setAttribute('aria-label',night?'切換日航配色':'切換夜航配色');
+  globe.repaint();
+}
+theme.onclick=()=>applyTheme(document.body.dataset.theme!=='night');
+$('replay-message').oninput=(event)=>{chatThreads.get(archive.item.id).draft=event.target.value;};
+$('replay-composer').onsubmit=(event)=>{
+  event.preventDefault();
+  void sendReplayMessage($('replay-message').value);
+};
+$('replay-ask').onclick=()=>void sendReplayMessage('你降落後在做什麼？');
+async function loadReplay() {
+  try {
+    const response = await fetch('/api/extended/replay/flights');
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || '暫時讀不到 P4 的旅程。');
+    timelineItems.push(...data.items.map(row=>({...row,reference:row.id})));
+    $('map-intro').textContent = timelineItems.length ? timelineItems.length+' 趟完成降落' : '目前沒有完成的航班。';
+    if (!timelineItems.length) return;
+    chatStatus={ready:data.ai,message:data.ai?'':'這個部署尚未啟用 AI。'};
+    for (const item of timelineItems) chatThreads.set(item.id,{turns:[],draft:'',pending:'',error:'',note:null});
+    renderTimeline();
+    openJourney(timelineItems[0],false);
+    if (location.hash==='#replay-chat') requestAnimationFrame(()=>$('replay-chat').scrollIntoView());
+  } catch (error) {
+    $('map-intro').textContent=error.message || '暫時讀不到 P4 的旅程。';
+    $('replay-chat-feedback').textContent='請重新整理，或確認已登入有權限的 Vercel 帳號。';
+  }
+}
+void loadReplay();
