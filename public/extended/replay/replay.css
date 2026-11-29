@@ -22,6 +22,8 @@
 .replay #replay-local-time{display:block;font-variant-numeric:tabular-nums}
 .replay .replay-chat .messages{max-height:340px;overflow:auto;overscroll-behavior:contain;padding:3px 3px 3px 0;margin:12px 0;scrollbar-color:var(--edge) transparent}
 .replay .replay-chat .messages:empty{display:none}
+.replay .replay-chat .photo-card img{max-height:360px}
+.replay .replay-chat .photo-retry{margin-top:7px}
 .replay .replay-chat .quick-row{margin-top:12px}
 .replay .replay-chat .feedback{margin:7px 0 0}
 .replay .replay-chat .feedback:empty{display:none}
