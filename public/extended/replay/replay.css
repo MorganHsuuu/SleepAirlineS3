@@ -10,7 +10,7 @@
 .replay .world-wrap:before{inset:9% 8% 8%}
 .replay[data-theme=night] .world-wrap:before{background:radial-gradient(ellipse,#718dc52a 14%,#465f9450 54%,transparent 73%)}
 .replay .map-controls{right:12px;bottom:14px;z-index:3}
-.replay .aircraft-icon{display:block;flex:none;--aircraft-body:#fff3de;--aircraft-wing:#dbc4ac;--aircraft-engine:#edc7a5;--aircraft-outline:#674c53;--aircraft-glass:#6d5c72;--aircraft-shine:#fffe}
+.replay .aircraft-icon{display:block;flex:none;color:#fff3de}
 .replay .route-aircraft{position:absolute;z-index:2;display:grid;place-items:center;pointer-events:none;width:38px;height:38px;filter:drop-shadow(0 0 4px #ffca9184) drop-shadow(0 1px 2px #101729)}
 .replay .route-aircraft .aircraft-icon{width:34px;height:34px}
 .replay .trail-pin:not(.selected){opacity:var(--trail-opacity);transform:translate(-11px,-11px)}
@@ -27,7 +27,7 @@
 .replay .trail-heading strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:700}
 .replay #trail-time,.replay .trail-dates{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 .replay #trail-time{white-space:nowrap}
-.replay .trail-plane-icon{width:16px;height:16px;transform:rotate(-14deg);--aircraft-body:var(--accent);--aircraft-wing:var(--muted);--aircraft-engine:var(--muted);--aircraft-outline:transparent;--aircraft-glass:var(--field);--aircraft-shine:transparent}
+.replay .trail-plane-icon{width:16px;height:16px;transform:rotate(-14deg);color:var(--accent)}
 .replay [data-flight] #trail-time{color:var(--flight-label);letter-spacing:.035em}
 .replay[data-theme=night] .trail-control{--flight-label:#ffd7ac;--flight-rail:#eec4a4;--flight-track:#8b9bc084;--flight-dot:#8b98be}
 .replay #trail-photo{width:30px;height:30px;margin-left:auto;flex:none}
@@ -38,7 +38,7 @@
 .replay .trail-tick{position:absolute;top:50%;width:4px;height:4px;border-radius:50%;transform:translate(-50%,-50%);background:var(--flight-dot)}
 .replay .trail-tick:first-child,.replay .trail-tick:last-child{width:6px;height:6px;box-shadow:0 0 0 2px var(--glass)}
 .replay .trail-thumb{position:absolute;top:50%;left:calc(var(--thumb-width) / 2 + (100% - var(--thumb-width)) * var(--trail-position,0));transform:translate(-50%,-50%);display:grid;place-items:center;width:var(--thumb-width);height:23px;border-radius:12px;background:linear-gradient(155deg,#fff1da,#edc7b0);border:1px solid #ffe7ce;box-shadow:0 2px 10px #c28d7266,inset 0 1px 1px #fffe;pointer-events:none}
-.replay .trail-thumb .aircraft-icon{width:21px;height:21px;transform:rotate(-8deg);--aircraft-body:#38394f;--aircraft-wing:#626279;--aircraft-engine:#9e7066;--aircraft-outline:#414055;--aircraft-glass:#ffecd6;--aircraft-shine:#fff6}
+.replay .trail-thumb .aircraft-icon{width:21px;height:21px;transform:rotate(-8deg);color:#38394f}
 .replay #trail-slider{appearance:none;position:relative;display:block;width:100%;height:100%;margin:0;background:transparent;cursor:grab;border-radius:9px;touch-action:pan-y}
 .replay #trail-slider:active{cursor:grabbing}
 .replay #trail-slider:focus-visible{outline-offset:-1px}
@@ -64,6 +64,8 @@
 .replay .chat-scroll{overflow:auto;min-height:0}
 .replay .chat-marker{display:flex;align-items:center;justify-content:center;gap:9px;color:var(--muted);font-size:11px;text-align:center}
 .replay .chat-marker:before,.replay .chat-marker:after{content:"";width:20px;height:1px;background:var(--line)}
+.replay .message-time{display:block;margin:4px 5px 0;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.replay .mine .message-time{text-align:right}
 .replay .chat-bottom .feedback:not(:empty){margin-top:7px}
 .replay #replay-reload-history,.replay .photo-retry{margin-top:7px}
 .replay .photo-card img{max-height:360px}

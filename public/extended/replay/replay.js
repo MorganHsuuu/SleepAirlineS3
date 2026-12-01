@@ -358,7 +358,7 @@ function renderChat(forceScroll=false) {
     chat.error || (chat.pending?'正在回覆…':'') || (chat.historyReady && !aiReady?'暫時無法使用 AI。':'');
   const scroll=$('chat-scroll'),messages=$('replay-messages');
   const wasAtEnd=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<80;
-  const turns=chat.pending?[...chat.turns,{role:'user',text:chat.pending}]:chat.turns;
+  const turns=chat.pending?[...chat.turns,{role:'user',text:chat.pending,created:lastSent+serverClockOffset}]:chat.turns;
   const rows=[];
   let previousStop;
   for (const turn of turns) {
@@ -386,6 +386,13 @@ function renderChat(forceScroll=false) {
       }
     }
     pack.append(el('div','metadata',mine?'你':turn.proactive?'AI 分身 · 主動分享':'AI 分身'),bubble);
+    const timestamp=timeString(turn.created,taipei,true);
+    if (timestamp) {
+      const time=el('time','message-time',timestamp);
+      time.dateTime=new Date(turn.created).toISOString();
+      time.title='台北時間';
+      pack.append(time);
+    }
     row.append(avatar,pack);
     rows.push(row);
   }
