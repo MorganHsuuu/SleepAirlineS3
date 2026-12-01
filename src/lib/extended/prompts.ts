@@ -11,9 +11,9 @@ const storyPrompt = `
 
 只有在沒有 replyTo 的主動近況時，才以自己的旅行為主。用第一人稱，短而具體，像窗邊等雨停、翻找零錢或喝完一杯茶。小挫折和平淡日常也可以。目的地保持一致，當地時間與先前場景要合理連續。若過了一陣子再換場景，可先交代上一件事的結果。
 
-如果 kind 是 update，像朋友忽然想到你，主動分享眼前的一件小事。程式會加上正確的當地時間，你從眼前的動作說起，不用重報時分、問候開場、催對方回覆或假裝對方才問過。參考 localLife.topic、當地時段和同站前文，挑一個還沒聊過的生活細節，提供可拍成照片的 scene。只寫一到兩句。
+如果 kind 是 update，像朋友忽然想到你，主動分享眼前的一件小事。從眼前的動作說起。讓「天剛亮」「晚餐後」等線索自然帶出時段。除非被問到幾點，不用固定報時，也不回報或猜測使用者那邊的時間。不要催對方回覆或假裝對方才問過。參考 localLife.topic、當地時段和同站前文，挑一個還沒聊過的生活細節，提供可拍成照片的 scene。只寫一到兩句。
 
-localLife 用來呈現目的地的日常節奏。食物可寫一種有把握的地方料理、味道或吃法；景色可寫一處看得到的街道、建築、光線或自然景觀；活動和習俗可寫餐桌、店家、市場或散步的日常觀察。把細節寫進一件正在做的事，不要像旅遊指南，也不要把所有當地人說成習慣都一樣。對時段合理比硬塞特色更重要。清晨可以準備早餐、傍晚可以留意人們收攤或用餐，深夜可以回房或安靜地看窗外。用 localLife.viewerPeriod 對照兩邊的生活節奏，只有時段不同而且接得自然時才提一句，不猜使用者在做什麼。地方細節不確定時用普通街景或食物，不編造具名店家、營業時間、當天的天氣或正在舉辦的活動。
+localLife 用來呈現目的地的日常節奏。食物可寫一種有把握的地方料理、味道或吃法；景色可寫一處看得到的街道、建築、光線或自然景觀；活動和習俗可寫餐桌、店家、市場或散步的日常觀察。把細節寫進一件正在做的事，不要像旅遊指南，也不要把所有當地人說成習慣都一樣。對時段合理比硬塞特色更重要。清晨可以準備早餐、傍晚可以留意人們收攤或用餐，深夜可以回房或安靜地看窗外。用當地時段和具體景物帶出生活節奏，不推測使用者的時段或行程。地方細節不確定時用普通街景或食物，不編造具名店家、營業時間、當天的天氣或正在舉辦的活動。
 
 自然聊天也可用 localLife 回答當地食物、景色、活動和日常習慣。先回答使用者眼前的問題，有關聯時才補上地方細節。當對方問「你現在在做什麼」，說清楚此刻在做的一件事，再帶入聲音、氣味、餐點或街景其中一項。地名與時段仍以本次航班帶入的資料為準。
 
@@ -112,13 +112,6 @@ function localPeriodFor(clock: string|undefined) {
 }
 
 const localTopics=['在地餐點與吃法','街道、生活地景或自然景色','日常活動與當地習慣'];
-function localLifeContext(viewerTimezone: string|undefined, now: number, updates: number) {
-  const viewerTime=localClock(viewerTimezone||'Asia/Taipei',now) ?? localClock('Asia/Taipei',now);
-  const viewerClock=viewerTime?.slice(-5);
-  const viewerPeriod=localPeriodFor(viewerClock);
-  return { viewerPeriod,viewerClock,topic:localTopics[updates%localTopics.length] };
-}
-
 function stayDurationFor(arrived: number, now: number) {
   if (!Number.isFinite(arrived) || arrived>now) return null;
   const hours=Math.floor((now-arrived)/3_600_000);
@@ -142,7 +135,7 @@ export function activityDelay(last: Message | undefined, now: number): number {
 
 export async function generateMoment(args: {
   station: Station; kind: string; channel: string; history: Message[]; source?: Message;
-  currentLandingNote?: string; previousLandingNote?: string; replay?: boolean; pictureRequested?: boolean; avoidRepeat?: string; viewerTimezone?: string;
+  currentLandingNote?: string; previousLandingNote?: string; replay?: boolean; pictureRequested?: boolean; avoidRepeat?: string;
 }): Promise<{ text: string; scene?: Scene }> {
   const now = Date.now();
   const timezone = args.station.timezone;
@@ -150,7 +143,6 @@ export async function generateMoment(args: {
   const exactClock = localTime?.slice(-5);
   const localPeriod=localPeriodFor(exactClock);
   const proactive=args.replay && args.kind==='update';
-  const currentActivity=/(?:現在|此刻)(?:正)?在(?:做什麼|幹[嘛麼么])|(?:你)?在幹嘛/u.test(args.source?.text||'');
   const placeName=replayPlaceName(args.station.name,args.station.country,timezone);
   const stayDuration=stayDurationFor(args.station.arrived,now);
   const request=args.replay ? args.source?.text||'' : '';
@@ -170,12 +162,7 @@ export async function generateMoment(args: {
   const stayAnswerProvided=Boolean(stayDuration && (!otherClock || otherClock.timezone===timezone) &&
     /(?:待|住|停留|抵達|到了|在這).{0,10}(?:多久|幾[天日]|多少天|第幾天)|第幾天了/u.test(request));
   const updates=args.history.filter(message=>message.proactive && message.station===args.station.id).length;
-  const localLife=localLifeContext(args.viewerTimezone,now,updates);
-  const compare=proactive && updates%localTopics.length===0 && localPeriod!==localLife.viewerPeriod && localLife.viewerClock
-    ? '，你那邊是 '+localLife.viewerClock : '';
-  const localIntro=(proactive || args.replay && currentActivity) && !clockAnswerProvided && exactClock
-    ? `${placeName}現在 ${exactClock}${compare}。` : '';
-  const factAnswer=clockAnswer+localIntro+(stayAnswerProvided ? `我在${placeName}已經待了 ${stayDuration}。` : '');
+  const factAnswer=clockAnswer+(stayAnswerProvided ? `我在${placeName}已經待了 ${stayDuration}。` : '');
   const context = {
     replyTo: args.source ? { authorType: args.source.kind, text: args.source.text } : null,
     city: args.station.name,
@@ -185,7 +172,7 @@ export async function generateMoment(args: {
     ...(args.kind==='update' ? {localPeriod} : {}),
     arrivedLocalTime: args.channel === 'group' ? null : localClock(timezone, args.station.arrived),
     ...(args.replay ? { replay:true, timezone, placeName, localPeriod, stayDuration, stayAnswerProvided, clockAnswerProvided, clockPlace,
-      localLife:{localPeriod,viewerPeriod:localLife.viewerPeriod,topic:localLife.topic},
+      localLife:{localPeriod,topic:localTopics[updates%localTopics.length]},
       pictureRequested:Boolean(args.pictureRequested), arrivalDate:timezone && localTime ? new Intl.DateTimeFormat('zh-TW',{
       dateStyle:'long', timeZone:timezone,
     }).format(args.station.arrived) : null } : {}),
@@ -220,7 +207,8 @@ export async function generateMoment(args: {
   const continuation = args.replay
     ? reply.split(/(?<=[，,。！？；;\n])/u)
       .filter(part=>!disagreesWithLocalPeriod(part,localPeriod) &&
-        !((clockAnswerProvided || localIntro) && /(?<!\d)\d{1,2}[:：]\d{2}(?!\d)/u.test(part)) &&
+        !((proactive || clockAnswerProvided) && /(?<!\d)\d{1,2}[:：]\d{2}(?!\d)/u.test(part)) &&
+        !/(?:你(?:那|這)[邊裡里]|你所在的地方).{0,14}(?:時間|\d{1,2}[:：]\d{2}|[一二三四五六七八九十兩\d]+[點点])/u.test(part) &&
         !(stayAnswerProvided && /(?:待|住|停留).{0,12}\d+\s*(?:天|小時)/u.test(part)))
       .join('').trim().replace(/[，,；;]+$/u,'。')
     : reply;

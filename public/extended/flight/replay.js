@@ -3,7 +3,6 @@
 const $ = id => document.getElementById(id);
 const api = '/api/extended/personal';
 const taipei = 'Asia/Taipei';
-const viewerTimezone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 const formatDay = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,month:'numeric',day:'numeric'});
 const chat = {turns:[],draft:'',pending:'',retry:null,error:'',historyReady:false,historyLoading:false,historyError:''};
 const stops = [];
@@ -539,7 +538,7 @@ async function loadReplayPicture(turn) {
 
 async function requestReplayTurn({message, key=crypto.randomUUID(), action='chat', pictureRequested=false}) {
   const station=current?.stationId, place=current && placeName(current);
-  const {messages}=await request('/turn',{action,key,station,text:message,pictureRequested,viewerTimezone});
+  const {messages}=await request('/turn',{action,key,station,text:message,pictureRequested});
   mergeMessages(messages,station,place);
   return chat.turns.find(turn=>turn.id===key+'-ai' && turn.canGeneratePicture && !turn.picture);
 }

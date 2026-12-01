@@ -240,10 +240,10 @@ test('a Florida landing rejects Hong Kong as the current scene', async (t) => {
   assert.equal(replayLocationMismatch({text:'從美國佛州的窗邊看出去。'},station),false);
   assert.equal(replayLocationMismatch({text:'我在澳洲的墨爾本。'},station),true);
   const rejected=await generateMoment(args);
-  assert.match(rejected.text,/^墨爾本・美國佛州現在/);
+  assert.match(rejected.text,/^我現在在墨爾本・美國佛州/);
   assert.equal(rejected.scene,undefined);
   reply={text:'我現在躺在床上，香港的夜晚正靜謐。',scene:{...scene,location:'窗邊'}};
-  assert.match((await generateMoment(args)).text,/^墨爾本・美國佛州現在/);
+  assert.match((await generateMoment(args)).text,/^我現在在墨爾本・美國佛州/);
   reply={text:'我在窗邊喝茶。',scene:{...scene,location:'窗邊'}};
   assert.equal((await generateMoment(args)).scene?.location,'窗邊');
   assert.equal((await generateMoment({...args,source:{...source,text:'你現在在哪裡？'}})).text,'我現在在墨爾本・美國佛州。');
@@ -274,7 +274,7 @@ test('message photos request an unseen traveler POV and reject images that fail 
   assert.equal(request.mock.callCount(),4);
 });
 
-test('travel updates anchor local life to destination and viewer clocks', async (t) => {
+test('travel updates use local rhythm without announcing the viewer clock', async (t) => {
   const now=Date.parse('2026-12-01T06:30:00Z');
   t.mock.timers.enable({apis:['Date'],now});
   const station: Station={
@@ -285,22 +285,26 @@ test('travel updates anchor local life to destination and viewer clocks', async 
   t.mock.method(OpenAI.prototype,'post',async (_path:string,opts:{body:{messages:Array<{content:string}>}})=>{
     const payload=JSON.parse(opts.body.messages[1].content);
     assert.equal(payload.localLife.localPeriod,'深夜');
-    assert.equal(payload.localLife.viewerPeriod,'下午');
+    assert.equal(payload.localLife.viewerPeriod,undefined);
     topics.push(payload.localLife.topic);
     return {choices:[{message:{content:JSON.stringify({
-      text:'我在桌邊吃幾片酸橙派，嘴裡還有一點青檸的香氣。',
+      text:'深夜回到房間，我在桌邊吃了一片酸橙派。你那邊是 14:30。',
       scene:{activity:'meal',location:'房間桌邊',object:'酸橙派',action:'切開派',light:'桌燈'},
     })}}]};
   });
-  const args={station,kind:'update',channel:'you',replay:true,viewerTimezone:'Asia/Taipei'};
+  const args={station,kind:'update',channel:'you',replay:true};
   const first=await generateMoment({...args,history:[]});
-  assert.match(first.text,/^墨爾本・美國佛州現在 01:30，你那邊是 14:30。/);
+  assert.match(first.text,/^深夜回到房間/);
+  assert.doesNotMatch(first.text,/14:30/);
   assert.match(first.text,/酸橙派/);
   const previous: Message={id:'earlier',kind:'ai',owner:'you',member:'平行的自己',channel:'you',station:station.id,text:first.text,created:now-600_000,proactive:true};
   const next=await generateMoment({...args,history:[previous]});
-  assert.match(next.text,/^墨爾本・美國佛州現在 01:30。/);
+  assert.match(next.text,/酸橙派/);
   assert.notEqual(topics[0],topics[1]);
   const source: Message={...previous,id:'question',kind:'human',proactive:false,text:'你現在在做什麼？'};
   const chat=await generateMoment({...args,kind:'chat',source,history:[previous]});
-  assert.match(chat.text,/^墨爾本・美國佛州現在 01:30。/);
+  assert.match(chat.text,/^深夜回到房間/);
+  assert.doesNotMatch(chat.text,/14:30/);
+  const time=await generateMoment({...args,kind:'chat',source:{...source,text:'你那裡現在幾點？'},history:[previous]});
+  assert.match(time.text,/^墨爾本・美國佛州現在 01:30/);
 });
