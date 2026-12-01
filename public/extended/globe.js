@@ -1,4 +1,4 @@
-window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}) {
+window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry,onDrag}={}) {
   const canvas = document.querySelector('#earth');
   const world = canvas.parentElement;
   const ctx = canvas.getContext('2d');
@@ -66,7 +66,7 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}
       aircraft.hidden = true;
       return;
     }
-    const {origin,destination,interpolate,progress}=flight;
+    const {origin,destination,interpolate,progress,reverse}=flight;
     const position=interpolate(progress);
     ctx.save();
     ctx.lineCap='round';
@@ -83,7 +83,8 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}
     if (aircraft.hidden) return;
     const behind=projection(interpolate(Math.max(0,progress-.004)));
     const ahead=projection(interpolate(Math.min(1,progress+.004)));
-    const heading=Math.atan2(ahead[1]-behind[1],ahead[0]-behind[0]);
+    // The drawing points right. Align that axis with the projected route tangent.
+    const heading=Math.atan2(ahead[1]-behind[1],ahead[0]-behind[0])+(reverse?Math.PI:0);
     aircraft.style.left=px+'px';
     aircraft.style.top=py+'px';
     aircraft.style.transform='translate(-50%,-50%) rotate('+heading+'rad)';
@@ -206,6 +207,7 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}
     if (drag?.id!==event.pointerId) return;
     const deltaX=event.clientX-drag.x, deltaY=event.clientY-drag.y;
     if (onCountry && !drag.moved && Math.hypot(deltaX,deltaY)<tapSlop) return;
+    if (!drag.moved) onDrag?.();
     drag.moved=true;
     rotation=[rotation[0]+deltaX*.31/zoom,Math.max(-83,Math.min(83,rotation[1]-deltaY*.31/zoom))];
     Object.assign(drag,{ x:event.clientX, y:event.clientY });
@@ -220,9 +222,12 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}
   for (const name of ['pointercancel','lostpointercapture']) {
     canvas.addEventListener(name,(event) => { if (drag?.id===event.pointerId) drag=null; });
   }
+  function nearestLongitude(point,reference) {
+    return reference+((((point-reference+180)%360)+360)%360-180);
+  }
   function focus(point,immediate=false) {
     cancelAnimationFrame(animation);
-    const nearLon=rotation[0]+((((point[0]-rotation[0]+180)%360)+360)%360-180);
+    const nearLon=nearestLongitude(point[0],rotation[0]);
     if (immediate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       rotation=[nearLon,point[1]];request();return;
     }
@@ -234,8 +239,11 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}
     }
     animation=requestAnimationFrame(next);
   }
+  function viewFor([lon,lat]) {
+    return [-lon,-Math.max(-67,Math.min(67,lat))];
+  }
   function focusLocation({lon,lat},immediate) {
-    focus([-lon,-Math.max(-67,Math.min(67,lat))],immediate);
+    focus(viewFor([lon,lat]),immediate);
   }
   document.querySelectorAll('[data-globe]').forEach((button) => button.addEventListener('click',() => {
     const action=button.dataset.globe;
@@ -277,16 +285,17 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}
       request();
     },
     focus: focusLocation,
-    fly(from,to,progress) {
-      if (flight?.from!==from || flight?.to!==to) {
+    fly(from,to,progress,{align=1,reverse=false}={}) {
+      if (flight?.from!==from.id || flight?.to!==to.id) {
         const origin=[from.lon,from.lat],destination=[to.lon,to.lat];
-        flight={from,to,origin,destination,interpolate:d3.geoInterpolate(origin,destination)};
+        flight={from:from.id,to:to.id,origin,destination,interpolate:d3.geoInterpolate(origin,destination),startView:rotation.slice()};
       }
       flight.progress=progress;
-      // Lead the plane at takeoff and lag it at arrival so it travels across the visible globe.
-      const lead=(.5-progress)*.85*Math.sqrt(Math.sin(Math.PI*progress));
-      const center=flight.interpolate(progress+lead);
-      focusLocation({lon:center[0],lat:center[1]},true);
+      flight.reverse=reverse;
+      // Advance the camera more slowly than the aircraft so it never slides backwards on screen.
+      const [lon,lat]=viewFor(flight.interpolate(.18+.64*progress));
+      const [startLon,startLat]=flight.startView;
+      focus([startLon+(nearestLongitude(lon,startLon)-startLon)*align,startLat+(lat-startLat)*align],true);
     },
     endFlight() {
       if (!flight) return;

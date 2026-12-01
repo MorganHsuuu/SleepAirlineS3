@@ -6,14 +6,16 @@ const taipei = 'Asia/Taipei';
 const formatDay = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,month:'numeric',day:'numeric'});
 const chat = {turns:[],draft:'',pending:'',retry:null,error:'',historyReady:false,historyLoading:false,historyError:''};
 const stops = [];
-const globe = window.ExtendedGlobe(openStopWindow,{trail:true,onCountry:openCountryWindow});
+const globe = window.ExtendedGlobe(openStopWindow,{trail:true,onCountry:openCountryWindow,onDrag:pausePlayback});
 const quietBeforeShare = 75_000;
 const regionNames = new Intl.DisplayNames('zh-TW',{type:'region'});
+const takeoffTime = 320, landingTime = 180;
 
 let current, selectedIndex=-1, aiReady=false, serverClockOffset=0, flightsLoading=false;
 let shareEnabled=true, shareTimer, sharePending, sharesSent=0, lastSent=0;
 let windowRequest=0;
 let trailPosition=0, paintedIndex=-1, paintedInFlight=false, settleFrame;
+let playback;
 
 function el(tag,className,text) {
   const node=document.createElement(tag);
@@ -86,12 +88,7 @@ function selectStop(index,focus=false,immediate=false) {
   if (focus) globe.focus(stop,immediate);
 }
 
-function previewFlight(position) {
-  const index=Math.floor(position), progress=position-index;
-  if (!progress || !stops[index+1]) {
-    selectStop(index,true,true);
-    return;
-  }
+function showFlight(index,progress,options) {
   const from=stops[index], to=stops[index+1];
   if (paintedIndex!==index || !paintedInFlight) {
     const route=from.name===to.name?[placeName(from),placeName(to)]:[from.name,to.name];
@@ -104,12 +101,22 @@ function previewFlight(position) {
     $('trail-feedback').textContent='';
   }
   selectedIndex=index;
-  positionSlider(position);
+  positionSlider(index+progress);
   paintTrail(index,true);
-  globe.fly(from,to,progress);
+  globe.fly(from,to,progress,options);
+}
+
+function previewFlight(position) {
+  const index=Math.floor(position), progress=position-index;
+  if (!progress || !stops[index+1]) {
+    selectStop(index,true,true);
+    return;
+  }
+  showFlight(index,progress,{reverse:position<trailPosition});
 }
 
 function landAt(index) {
+  stopPlayback();
   cancelAnimationFrame(settleFrame);
   const start=trailPosition, distance=Math.abs(index-start);
   if (!distance || distance>1 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -120,24 +127,95 @@ function landAt(index) {
   function settle(now) {
     const progress=Math.min(1,(now-began)/duration);
     if (progress===1) {
-      selectStop(index,true,true);
+      selectStop(index,true);
       return;
     }
-    previewFlight(start+(index-start)*(1-(1-progress)**2));
+    previewFlight(start+(index-start)*progress);
     settleFrame=requestAnimationFrame(settle);
   }
   settleFrame=requestAnimationFrame(settle);
+}
+
+function updatePlayButton() {
+  const button=$('trail-play');
+  const playing=Boolean(playback?.frame);
+  button.toggleAttribute('data-playing',playing);
+  button.querySelector('use').setAttribute('href',playing?'#i-pause':'#i-play');
+  button.querySelector('span').textContent=playing?'暫停':playback?'繼續播放':'播放全程';
+}
+
+function pausePlayback() {
+  if (!playback?.frame) return;
+  cancelAnimationFrame(playback.frame);
+  playback.frame=0;
+  updatePlayButton();
+}
+
+function stopPlayback() {
+  if (!playback) return;
+  cancelAnimationFrame(playback.frame);
+  playback=null;
+  updatePlayButton();
+}
+
+function advancePlayback(now) {
+  playback.elapsed+=Math.max(0,now-playback.lastFrame);
+  playback.lastFrame=now;
+  if (playback.elapsed>=playback.duration) {
+    stopPlayback();
+    selectStop(stops.length-1,true);
+    return;
+  }
+  const leg=playback.legs.findLast(item=>item.start<=playback.elapsed);
+  const elapsed=playback.elapsed-leg.start;
+  if (elapsed>=takeoffTime+leg.flightTime) {
+    if (trailPosition!==leg.index+1 || paintedInFlight) selectStop(leg.index+1);
+  } else {
+    const align=Math.min(1,elapsed/takeoffTime);
+    const progress=Math.max(0,(elapsed-takeoffTime)/leg.flightTime);
+    showFlight(leg.index,progress,{align});
+  }
+  playback.frame=requestAnimationFrame(advancePlayback);
+}
+
+function togglePlayback() {
+  if (stops.length<2) return;
+  if (playback?.frame) {
+    pausePlayback();
+    return;
+  }
+  if (!playback) {
+    selectStop(0,true,true);
+    let duration=0;
+    const legs=stops.slice(1).map((to,index)=>{
+      const from=stops[index];
+      const distance=d3.geoDistance([from.lon,from.lat],[to.lon,to.lat]);
+      const flightTime=560+Math.min(1050,distance*470);
+      const leg={index,start:duration,flightTime};
+      duration+=takeoffTime+flightTime+landingTime;
+      return leg;
+    });
+    playback={legs,duration,elapsed:0};
+  }
+  playback.lastFrame=performance.now();
+  playback.frame=requestAnimationFrame(advancePlayback);
+  updatePlayButton();
 }
 
 function setMapStops(items) {
   const old=stops[selectedIndex]?.id;
   const followLatest=selectedIndex===stops.length-1;
   const mapped=items.filter(mappable).sort((a,b)=>a.arrived-b.arrived);
-  const changed=mapped.length!==stops.length || mapped.some((item,i)=>item.id!==stops[i]?.id);
+  const changed=mapped.length!==stops.length || mapped.some((item,i)=>{
+    const before=stops[i];
+    return item.id!==before?.id || item.arrived!==before.arrived || item.lat!==before.lat || item.lon!==before.lon;
+  });
+  if (changed) stopPlayback();
   stops.splice(0,stops.length,...mapped);
   const slider=$('trail-slider');
   slider.max=String(Math.max(0,stops.length-1));
   slider.disabled=stops.length<2;
+  $('trail-play').disabled=stops.length<2;
   $('trail-thumb').hidden=!stops.length;
   $('trail-latest').disabled=!stops.length;
   if (!stops.length) {
@@ -171,12 +249,14 @@ function setMapStops(items) {
 function openStopWindow(id) {
   const index=stops.findIndex(stop=>stop.id===id);
   if (index<0) return;
+  stopPlayback();
   selectStop(index,true);
   const stop=stops[index];
   showWindow(placeName(stop),stop.photo?[stop]:[]);
 }
 
 function openCountryWindow(feature,clicked) {
+  pausePlayback();
   const props=feature.properties||{};
   const region=[props.ISO_A2_EH,props.ISO_A2].find(code=>/^[A-Z]{2}$/.test(code||''));
   const name=(region && regionNames.of(region)) || props.NAME_ZH || props.NAME || '這一站';
@@ -456,6 +536,7 @@ async function loadFlights() {
 }
 
 $('trail-slider').oninput=event=>{
+  stopPlayback();
   cancelAnimationFrame(settleFrame);
   previewFlight(Number(event.target.value));
 };
@@ -474,7 +555,11 @@ $('trail-slider').onkeydown=event=>{
   event.preventDefault();
   landAt(Math.max(0,Math.min(stops.length-1,index)));
 };
-$('trail-latest').onclick=()=>selectStop(stops.length-1,true);
+$('trail-play').onclick=togglePlayback;
+$('trail-latest').onclick=()=>{
+  stopPlayback();
+  selectStop(stops.length-1,true);
+};
 $('trail-photo').onclick=()=>openStopWindow(stops[selectedIndex]?.id);
 $('country-window-close').onclick=()=>$('country-window').close();
 $('country-window').onclick=event=>{if (event.target===$('country-window')) $('country-window').close();};
@@ -498,7 +583,8 @@ $('replay-reload-history').onclick=()=>{void loadFlights();void loadHistory();};
 $('replay-share').onclick=()=>{shareEnabled=!shareEnabled;renderChat();scheduleShare();};
 document.addEventListener('visibilitychange',()=>{
   scheduleShare();
-  if (!document.hidden) void loadFlights();
+  if (document.hidden) pausePlayback();
+  else void loadFlights();
 });
 
 void loadFlights();
