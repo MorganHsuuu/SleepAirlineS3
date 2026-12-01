@@ -1,4 +1,4 @@
-window.ExtendedGlobe = function (select, {trail:journeyTrail=false}={}) {
+window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}) {
   const canvas = document.querySelector('#earth');
   const world = canvas.parentElement;
   const ctx = canvas.getContext('2d');
@@ -154,20 +154,40 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false}={}) {
     request();
   }
   new ResizeObserver(resize).observe(canvas);
+  function countryAt(clientX,clientY) {
+    if (!features) return;
+    const bounds=canvas.getBoundingClientRect();
+    const point=[clientX-bounds.left,clientY-bounds.top];
+    const center=projection.translate();
+    if (Math.hypot(point[0]-center[0],point[1]-center[1])>=projection.scale()) return;
+    const coordinates=projection.invert(point);
+    const country=features.find(feature=>d3.geoContains(feature,coordinates));
+    if (country) onCountry(country,coordinates);
+  }
+
+  const tapSlop=7;
   canvas.addEventListener('pointerdown',(event) => {
     if (drag || event.button!==0) return;
     cancelAnimationFrame(animation);
-    drag={ id:event.pointerId, x:event.clientX, y:event.clientY };
+    drag={ id:event.pointerId, x:event.clientX, y:event.clientY, moved:false };
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove',(event) => {
     if (drag?.id!==event.pointerId) return;
     const deltaX=event.clientX-drag.x, deltaY=event.clientY-drag.y;
+    if (onCountry && !drag.moved && Math.hypot(deltaX,deltaY)<tapSlop) return;
+    drag.moved=true;
     rotation=[rotation[0]+deltaX*.31/zoom,Math.max(-83,Math.min(83,rotation[1]-deltaY*.31/zoom))];
     Object.assign(drag,{ x:event.clientX, y:event.clientY });
     request();
   });
-  for (const name of ['pointerup','pointercancel','lostpointercapture']) {
+  canvas.addEventListener('pointerup',(event)=>{
+    if (drag?.id!==event.pointerId) return;
+    const tap=!drag.moved && Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<tapSlop;
+    drag=null;
+    if (tap && onCountry) countryAt(event.clientX,event.clientY);
+  });
+  for (const name of ['pointercancel','lostpointercapture']) {
     canvas.addEventListener(name,(event) => { if (drag?.id===event.pointerId) drag=null; });
   }
   function focus(point) {

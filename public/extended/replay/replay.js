@@ -6,11 +6,13 @@ const taipei = 'Asia/Taipei';
 const formatDay = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,month:'numeric',day:'numeric'});
 const chat = {turns:[],draft:'',pending:'',retry:null,error:'',historyReady:false,historyLoading:false,historyError:''};
 const stops = [];
-const globe = window.ExtendedGlobe(id=>selectStop(stops.findIndex(stop=>stop.id===id),true),{trail:true});
+const globe = window.ExtendedGlobe(openStopWindow,{trail:true,onCountry:openCountryWindow});
 const quietBeforeShare = 75_000;
+const regionNames = new Intl.DisplayNames('zh-TW',{type:'region'});
 
 let current, selectedIndex=-1, aiReady=false, serverClockOffset=0, flightsLoading=false;
 let shareEnabled=true, shareTimer, sharePending, sharesSent=0, lastSent=0;
+let windowRequest=0;
 
 function el(tag,className,text) {
   const node=document.createElement(tag);
@@ -86,13 +88,64 @@ function setMapStops(items) {
   if (changed || selectedIndex!==next) selectStop(next,!old||stops[next].id!==old);
 }
 
-function showPhoto(url,landing=false) {
+function openStopWindow(id) {
+  const index=stops.findIndex(stop=>stop.id===id);
+  if (index<0) return;
+  selectStop(index,true);
+  const stop=stops[index];
+  showWindow(placeName(stop),stop.photo?[stop]:[]);
+}
+
+function openCountryWindow(feature,clicked) {
+  const props=feature.properties||{};
+  const region=[props.ISO_A2_EH,props.ISO_A2].find(code=>/^[A-Z]{2}$/.test(code||''));
+  const name=(region && regionNames.of(region)) || props.NAME_ZH || props.NAME || '這一站';
+  const candidates=stops.slice(0,selectedIndex+1)
+    .filter(stop=>stop.photo && d3.geoContains(feature,[stop.lon,stop.lat]))
+    .map(stop=>({stop,distance:d3.geoDistance(clicked,[stop.lon,stop.lat])}))
+    .sort((a,b)=>a.distance-b.distance||b.stop.arrived-a.stop.arrived)
+    .map(({stop})=>stop);
+  showWindow(name,candidates);
+}
+
+function showWindow(title,candidates) {
+  const dialog=$('country-window'), view=$('country-window-view');
+  const caption=$('country-window-title'), date=$('country-window-date'), status=$('country-window-status');
+  const request=++windowRequest;
+  caption.textContent=title;
+  date.textContent='';
+  status.textContent=candidates.length?'正在打開窗景…':'這段旅程還沒有收藏這裡的降落照片。';
+  view.replaceChildren();
+  if (!dialog.open) dialog.showModal();
+
+  function showCandidate(index) {
+    if (request!==windowRequest || !dialog.open) return;
+    const stop=candidates[index];
+    if (!stop) {
+      status.textContent='這段旅程沒有可開啟的降落照片。';
+      return;
+    }
+    const photo=el('img');
+    photo.alt=placeName(stop)+' 的降落景色';
+    photo.decoding='async';
+    photo.onload=()=>{
+      if (request!==windowRequest || !dialog.open) return;
+      caption.textContent=placeName(stop);
+      const arrived=timeString(stop.arrived,stop.timezone,true) || formatDay.format(stop.arrived);
+      date.textContent=arrived+' 降落';
+      status.textContent='';
+      view.replaceChildren(photo);
+    };
+    photo.onerror=()=>showCandidate(index+1);
+    photo.src=stop.photo;
+  }
+  if (candidates.length) showCandidate(0);
+}
+
+function showPhoto(url) {
   const image=$('lightbox-image');
-  image.alt=landing?'這站的降落照片':'分身分享的旅行照片';
-  image.onerror=()=>{
-    $('lightbox').close();
-    if (landing) $('trail-feedback').textContent='這一站沒有可讀取的降落照片。';
-  };
+  image.alt='分身分享的旅行照片';
+  image.onerror=()=>$('lightbox').close();
   image.src=url;
   if (!$('lightbox').open) $('lightbox').showModal();
 }
@@ -325,7 +378,13 @@ async function loadFlights() {
 $('trail-slider').oninput=event=>selectStop(Number(event.target.value));
 $('trail-slider').onchange=event=>selectStop(Number(event.target.value),true);
 $('trail-latest').onclick=()=>selectStop(stops.length-1,true);
-$('trail-photo').onclick=()=>showPhoto(stops[selectedIndex].photo,true);
+$('trail-photo').onclick=()=>openStopWindow(stops[selectedIndex]?.id);
+$('country-window-close').onclick=()=>$('country-window').close();
+$('country-window').onclick=event=>{if (event.target===$('country-window')) $('country-window').close();};
+$('country-window').addEventListener('close',()=>{
+  windowRequest++;
+  $('country-window-view').replaceChildren();
+});
 $('lightbox').querySelector('[data-close]').onclick=()=>$('lightbox').close();
 $('theme').onclick=()=>{
   const night=document.body.dataset.theme!=='night';

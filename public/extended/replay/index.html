@@ -44,10 +44,10 @@
   </header>
   <main class="journey">
     <section class="map-area" aria-labelledby="headline">
-      <h1 id="headline">旅程軌跡</h1>
+      <div class="replay-map-heading"><h1 id="headline">旅程軌跡</h1><p>點國家看窗景</p></div>
       <div class="world-wrap">
         <div id="world" class="world">
-          <canvas id="earth" role="img" aria-label="P4 的降落軌跡，可拖曳旋轉地球"></canvas>
+          <canvas id="earth" role="img" aria-label="P4 的降落軌跡，可拖曳旋轉地球，點國家看窗景"></canvas>
           <div id="pins" class="pins"></div>
           <button type="button" id="map-note" class="glass map-note" hidden></button>
         </div>
@@ -61,7 +61,7 @@
         <div class="trail-heading">
           <svg class="icon trail-pin-icon" aria-hidden="true"><use href="#i-pin"/></svg>
           <div><strong id="trail-place">正在讀取航跡…</strong><span id="trail-time"></span></div>
-          <button type="button" id="trail-photo" class="glass circle" aria-label="查看這站的降落照片" title="降落照片" hidden><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg></button>
+          <button type="button" id="trail-photo" class="glass circle" aria-label="查看這站的舷窗景色" title="舷窗景色" hidden><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg></button>
         </div>
         <input type="range" id="trail-slider" min="0" max="0" value="0" step="1" aria-label="旅程時間軸" disabled>
         <div class="trail-dates"><span id="trail-start"></span><span id="trail-end"></span></div>
@@ -95,6 +95,21 @@
       </div>
     </section>
   </main>
+  <dialog id="country-window" class="country-window" aria-labelledby="country-window-title">
+    <div class="window-card">
+      <button type="button" class="glass circle window-close" id="country-window-close" aria-label="關閉舷窗"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <div class="window-rim">
+        <div class="window-pane">
+          <div class="window-view" id="country-window-view"></div>
+          <p id="country-window-status" role="status"></p>
+        </div>
+      </div>
+      <div class="window-caption">
+        <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
+        <div><h2 id="country-window-title"></h2><p id="country-window-date"></p></div>
+      </div>
+    </div>
+  </dialog>
   <dialog id="lightbox" class="lightbox">
     <button type="button" class="glass circle close" data-close="lightbox" aria-label="關閉照片"><svg class="icon"><use href="#i-close"/></svg></button>
     <img alt="完整的旅行照片" id="lightbox-image">
