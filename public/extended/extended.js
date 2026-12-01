@@ -58,7 +58,11 @@ let mode='demo', state=demoState(), busy=false, pending=null, retry=null;
 let archive=null, historyCursor=null, timelineItems=demoTimeline, timelineBusy=false, timelineLoaded=true;
 let historyView=0, historyList=0;
 const missingPhotos=new Set();
-const globe=window.ExtendedGlobe(() => goToChat());
+const globe=window.ExtendedGlobe((id) => {
+  const item=mode==='live' && timelineItems.find(row=>row.stationId===id);
+  if (item && id!==(archive||state).station?.id) void openJourney(item);
+  else goToChat();
+});
 function syncTheme(theme) {
   document.body.dataset.theme=theme;
   const button=$('theme');
@@ -150,7 +154,7 @@ function render(scrollToEnd=false) {
   }
   const latest=messages.findLast((m)=>m.kind==='ai');
   const picked=station && {...station,story:latest};
-  globe.set(picked?[picked]:[],picked?.id);
+  renderGlobe(picked);
   $('source').textContent=mode==='live'?'個人旅程 · Notion 航班':'示範旅程';
   $('account-label').textContent=mode==='live'?'登出':'連接旅程';
   $('chat-place').textContent=place ? [place.name,place.country].filter(Boolean).join('・') : '等待下一次降落';
@@ -176,6 +180,11 @@ function render(scrollToEnd=false) {
   }
   $('messages').replaceChildren(...rows);
   scroll.scrollTop=scrollToEnd ? scroll.scrollHeight : prev;
+}
+function renderGlobe(picked) {
+  const routes=mode==='live'?timelineItems.filter(item=>item.stationId &&
+    Number.isFinite(item.lat) && Number.isFinite(item.lon)).map(item=>({...item,id:item.stationId})):[];
+  globe.set(picked?[...routes.filter(item=>item.id!==picked.id),picked]:routes,picked?.id);
 }
 async function request(path, body) {
   const response=await fetch(base+path,body===undefined?{cache:'no-store'}:{
@@ -369,6 +378,8 @@ async function loadTimeline() {
     for(const item of data.items) all.set(item.reference,item);
     timelineItems=[...all.values()];
     timelineLoaded=true;historyCursor=data.next;
+    const active=archive||state;
+    renderGlobe(active.station && {...active.station,story:active.messages.findLast(message=>message.kind==='ai')});
   } catch(error) { if(version===historyList) feedback('timeline-feedback',error.message); }
   finally {
     if(version===historyList) { timelineBusy=false;renderTimeline(); }
@@ -404,5 +415,8 @@ if(location.protocol==='file:') {
   link.href='https://sleep-airline-s3.vercel.app/extended/';
   $('quick-row').append(link);
 } else {
-  void request('/status').then((result)=>{if(result.authenticated) return bootLive();}).catch(()=>{});
+  void request('/status').then(result=>{
+    if(result.authenticated) return bootLive();
+    if(result.available && /^\/extend\/?$/.test(location.pathname) && !$('login').open) $('login').showModal();
+  }).catch(()=>{});
 }

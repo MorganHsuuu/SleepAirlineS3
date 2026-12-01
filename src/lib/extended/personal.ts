@@ -114,6 +114,7 @@ function journeyCard(journey: NonNullable<ReturnType<typeof ownJourney>>,user: I
   const reference=journeyReference(user,journey.flight.notionId);
   return {
     ...journey.label,reference,stationId:journey.station?.id || null,
+    lat:journey.station?.lat,lon:journey.station?.lon,origin:journey.station?.origin,
     photo:photoSource(journey.image) || '/api/extended/personal/landing-photo?ref='+encodeURIComponent(reference),
   };
 }

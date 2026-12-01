@@ -132,6 +132,7 @@ const app = express();
 app.use(express.json({ limit: '1mb' }));
 app.use('/api/pairing', pairingRoutes);
 app.use('/api/extended/personal', personalExtendedRoutes);
+app.get(['/extend', '/extend/'], (_req, res) => res.sendFile(join(process.cwd(), 'public', 'extended', 'index.html')));
 app.use(express.static(join(process.cwd(), 'public')));
 
 function isValidPushSubscription(value: unknown): value is PushSubscriptionPayload {

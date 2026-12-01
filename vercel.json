@@ -7,6 +7,8 @@
     { "source": "/extended", "destination": "/extended/", "permanent": false }
   ],
   "rewrites": [
+    { "source": "/extend", "destination": "/extended/index.html" },
+    { "source": "/extend/", "destination": "/extended/index.html" },
     { "source": "/review", "destination": "/review.html" },
     { "source": "/review/", "destination": "/review.html" },
     { "source": "/tracking", "destination": "/tracking.html" },
