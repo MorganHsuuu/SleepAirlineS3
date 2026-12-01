@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#e8eef9">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="same-origin">
-  <title>P4 的旅程回放｜Sleep Airline V3 Extended</title>
+  <title>P4 的旅程｜Sleep Airline V3 Extended</title>
   <link rel="icon" href="/brand-logo.svg">
   <link rel="stylesheet" href="/extended/extended.css">
   <script src="/vendor/d3.min.js" defer></script>
@@ -37,85 +37,64 @@
   </svg>
   <header class="topbar">
     <a class="brand" href="/extended/">
-      <span class="mark"><svg class="icon"><use href="#i-plane"/></svg></span>
+      <span class="mark"><svg class="icon" aria-hidden="true"><use href="#i-plane"/></svg></span>
       <span>Sleep Airline<small>V3 / EXTENDED</small></span>
     </a>
-    <div class="top-actions">
-      <a href="/" class="back" id="back">回 V3 <svg class="icon"><use href="#i-arrow"/></svg></a>
-      <a href="#journey-timeline" class="glass pill timeline-jump" aria-label="旅程時間軸"><svg class="icon"><use href="#i-clock"/></svg><span>旅程時間軸</span></a>
-      <button id="theme" type="button" class="glass circle" aria-label="切換夜航配色"><svg class="icon"><use href="#i-moon"/></svg></button>
-    </div>
+    <button id="theme" type="button" class="glass circle" aria-label="切換夜航配色"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
   </header>
   <main class="journey">
     <section class="map-area" aria-labelledby="headline">
-      <div class="intro">
-        <p class="eyebrow"><span></span> P4 FLIGHT LOG</p>
-        <h1 id="headline">P4 的旅程<br>降落回放<span>。</span></h1>
-        <p id="map-intro">正在讀取 Notion 航班…</p>
-      </div>
+      <h1 id="headline">旅程軌跡</h1>
       <div class="world-wrap">
         <div id="world" class="world">
-          <canvas id="earth" role="img" aria-label="可旋轉的地球，下方也有目的地按鈕"></canvas>
+          <canvas id="earth" role="img" aria-label="P4 的降落軌跡，可拖曳旋轉地球"></canvas>
           <div id="pins" class="pins"></div>
           <button type="button" id="map-note" class="glass map-note" hidden></button>
         </div>
         <div class="map-controls" aria-label="地球控制">
-          <button type="button" class="glass circle" data-globe="in" aria-label="放大"><svg class="icon"><use href="#i-plus"/></svg></button>
-          <button type="button" class="glass circle" data-globe="out" aria-label="縮小"><svg class="icon"><use href="#i-minus"/></svg></button>
-          <button type="button" class="glass circle" data-globe="reset" aria-label="回到起始位置"><svg class="icon"><use href="#i-focus"/></svg></button>
+          <button type="button" class="glass circle" data-globe="in" aria-label="放大" title="放大"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <button type="button" class="glass circle" data-globe="out" aria-label="縮小" title="縮小"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <button type="button" class="glass circle" id="trail-latest" aria-label="回到最新降落" title="回到最新降落" disabled><svg class="icon" aria-hidden="true"><use href="#i-focus"/></svg></button>
         </div>
       </div>
-      <button id="station-card" disabled class="glass station-card" type="button">
-        <span class="station-icon"><svg class="icon"><use href="#i-pin"/></svg></span>
-        <span><strong id="station-name"></strong><small id="station-detail"></small></span>
-        <svg class="icon station-link"><use href="#i-arrow"/></svg>
-      </button>
-    </section>
-    <section id="conversation" class="glass conversation" aria-labelledby="chat-title">
-      <header class="chat-head">
-        <span class="avatar head-avatar"><svg class="icon"><use href="#i-spark"/></svg></span>
-        <span class="chat-head-text"><h2 id="chat-title">降落回放</h2><p id="chat-place"></p></span>
-      </header>
-      <div class="chat-scroll" id="chat-scroll" tabindex="0" aria-label="航班照片與試聊">
-        <div class="chat-date" id="chat-date"><span></span></div>
-        <div id="route-meta"></div><div id="landing-photo"></div>
-        <section class="replay-chat" id="replay-chat" aria-labelledby="replay-chat-title">
-          <h3 id="replay-chat-title"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg> P4 的平行自己</h3>
-          <p class="replay-chat-caption" id="replay-chat-caption">AI 旅伴</p>
-          <time class="replay-chat-caption" id="replay-local-time" hidden></time>
-          <div id="replay-chat-controls" hidden>
-            <div class="messages" id="replay-messages" role="log" aria-live="polite" aria-label="試聊訊息" tabindex="0"></div>
-            <div class="quick-row">
-              <button type="button" id="replay-ask" class="glass pill quick" disabled><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg> 你現在在做什麼？</button>
-              <button type="button" id="replay-photo" class="glass pill quick" disabled><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg> 傳張照片</button>
-              <button type="button" id="replay-share" class="glass pill quick" aria-pressed="true" disabled><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg> 主動分享</button>
-            </div>
-            <form id="replay-composer" class="composer">
-              <input id="replay-message" aria-label="寫給 P4 的平行自己" placeholder="寫給這一站的平行自己…" maxlength="400" autocomplete="off" disabled>
-              <button type="submit" class="send circle" id="replay-send" aria-label="送出訊息" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
-            </form>
-          </div>
-          <div class="feedback" id="replay-chat-feedback" role="status"></div>
-          <button type="button" id="replay-reload-history" class="glass pill quick" hidden>重新載入 Notion 紀錄</button>
-        </section>
+      <div class="trail-control glass" id="journey-timeline">
+        <div class="trail-heading">
+          <svg class="icon trail-pin-icon" aria-hidden="true"><use href="#i-pin"/></svg>
+          <div><strong id="trail-place">正在讀取航跡…</strong><span id="trail-time"></span></div>
+          <button type="button" id="trail-photo" class="glass circle" aria-label="查看這站的降落照片" title="降落照片" hidden><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg></button>
+        </div>
+        <input type="range" id="trail-slider" min="0" max="0" value="0" step="1" aria-label="旅程時間軸" disabled>
+        <div class="trail-dates"><span id="trail-start"></span><span id="trail-end"></span></div>
+        <p class="feedback" id="trail-feedback" role="status"></p>
       </div>
-
+    </section>
+    <section id="replay-chat" class="glass conversation" aria-labelledby="chat-title">
+      <header class="chat-head">
+        <span class="avatar head-avatar"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg></span>
+        <div class="chat-head-text">
+          <h2 id="chat-title">P4 的平行自己</h2>
+          <p id="chat-place">正在連接旅程…</p>
+          <time id="replay-local-time" hidden></time>
+        </div>
+        <button type="button" id="replay-share" class="glass circle" aria-label="主動分享" aria-pressed="true" title="主動分享" disabled><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg></button>
+      </header>
+      <div class="chat-scroll" id="chat-scroll" tabindex="0" aria-label="連續對話">
+        <div class="messages" id="replay-messages" role="log" aria-live="polite" aria-label="聊天訊息"></div>
+      </div>
       <div class="chat-bottom">
-        <button type="button" id="older-landing" disabled class="glass pill">← 更早一站</button>
-        <button type="button" id="newer-landing" disabled class="glass pill">較新一站 →</button>
-        <a href="#journey-timeline" class="glass pill" id="view-timeline"><svg class="icon"><use href="#i-clock"/></svg> 選航班</a>
-        <span id="replay-status" role="status"></span>
+        <div class="quick-row">
+          <button type="button" id="replay-ask" class="glass pill quick" disabled><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg> 你在幹嘛？</button>
+          <button type="button" id="replay-photo" class="glass pill quick" disabled><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg> 傳張照片</button>
+        </div>
+        <form id="replay-composer" class="composer">
+          <input id="replay-message" aria-label="寫給 P4 的平行自己" placeholder="寫給旅行中的你…" maxlength="400" autocomplete="off" disabled>
+          <button type="submit" class="send circle" id="replay-send" aria-label="送出訊息" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+        </form>
+        <div class="feedback" id="replay-chat-feedback" role="status"></div>
+        <button type="button" id="replay-reload-history" class="glass pill quick" hidden>重新載入對話</button>
       </div>
     </section>
   </main>
-  <section class="timeline" id="journey-timeline" aria-labelledby="timeline-title">
-    <div class="timeline-header">
-      <span class="station-icon"><svg class="icon"><use href="#i-clock"/></svg></span>
-      <div><h2 id="timeline-title">旅程時間軸</h2><p>以台灣時間分日，卡片顯示當地降落時間。</p></div>
-    </div>
-    <div id="timeline-days"></div>
-  </section>
-  <footer><span>航班、照片與筆記來自 Notion</span><span>對話是 AI 生成的旅程</span></footer>
   <dialog id="lightbox" class="lightbox">
     <button type="button" class="glass circle close" data-close="lightbox" aria-label="關閉照片"><svg class="icon"><use href="#i-close"/></svg></button>
     <img alt="完整的旅行照片" id="lightbox-image">

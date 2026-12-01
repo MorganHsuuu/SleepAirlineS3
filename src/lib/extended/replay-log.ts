@@ -1,4 +1,4 @@
-import { getNotionClient, readCheckbox, readDate, readFirstFileUrl, readSelect, readText, wDate, wSelect, wText, wTitle } from '../notion/client';
+import { getNotionClient, readCheckbox, readDate, readFirstFileUrl, readSelect, readText, readTitle, wDate, wSelect, wText, wTitle } from '../notion/client';
 import { activities, type Scene } from './model';
 
 export const replayLogTitle = 'P4｜Extended 試聊紀錄';
@@ -19,6 +19,8 @@ export const replayLogProperties = {
 export type ReplayLogEntry = {
   id: string;
   key: string;
+  flight: string;
+  place: string;
   created: number;
   proactive: boolean;
   message: string;
@@ -47,16 +49,18 @@ function readContext(text: string): Pick<ReplayLogEntry,'scene'|'note'> {
   return {};
 }
 
-function entryFromPage(value: unknown, flight: string): ReplayLogEntry | null {
+function entryFromPage(value: unknown, flight?: string): ReplayLogEntry | null {
   const page=value as {id:string;parent?:{database_id?:string};properties?:Record<string,unknown>};
   const {properties:props}=page;
-  if (!props || normalize(page.parent?.database_id||'')!==normalize(replayLogId()) || readText(props,'航班索引')!==flight) return null;
+  if (!props || normalize(page.parent?.database_id||'')!==normalize(replayLogId())) return null;
+  const storedFlight=readText(props,'航班索引');
+  if (!/^[a-f0-9]{64}$/.test(storedFlight) || (flight && storedFlight!==flight)) return null;
   const created=Date.parse(readDate(props,'時間')||'');
   const key=readText(props,'訊息索引');
   const reply=readText(props,'分身回覆');
   if (!key || !reply || !Number.isFinite(created)) return null;
   return {
-    id:page.id,key,created,reply,
+    id:page.id,key,created,reply,flight:storedFlight,place:readTitle(props,'旅程').replace(/ · (?:對話|主動分享)$/u,''),
     proactive:readSelect(props,'類型')==='主動分享',
     message:readText(props,'你的訊息'),
     wantsPicture:readCheckbox(props,'照片請求'),
@@ -65,20 +69,17 @@ function entryFromPage(value: unknown, flight: string): ReplayLogEntry | null {
   };
 }
 
-export async function readReplayLog(flight: string, limit?: number, key?: string) {
+export async function readReplayLog(limit?: number, key?: string) {
   const entries=new Map<string,ReplayLogEntry>();
   let cursor: string|undefined;
   do {
     const data=await getNotionClient().databases.query({
       database_id:replayLogId(),page_size:limit||100,start_cursor:cursor,
-      filter:{and:[
-        {property:'航班索引',rich_text:{equals:flight}},
-        ...(key ? [{property:'訊息索引',rich_text:{equals:key}}] : []),
-      ]},
+      ...(key ? {filter:{property:'訊息索引',rich_text:{equals:key}}} : {}),
       sorts:[{property:'時間',direction:'descending'}],
     });
     for (const row of data.results) {
-      const entry=entryFromPage(row,flight);
+      const entry=entryFromPage(row);
       if (entry && !entries.has(entry.key)) entries.set(entry.key,entry);
     }
     cursor=data.next_cursor||undefined;
@@ -86,22 +87,22 @@ export async function readReplayLog(flight: string, limit?: number, key?: string
   return [...entries.values()].reverse();
 }
 
-export async function getReplayLogEntry(flight: string, id: unknown) {
+export async function getReplayLogEntry(id: unknown, flight?: string) {
   if (typeof id!=='string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return null;
   return entryFromPage(await getNotionClient().pages.retrieve({page_id:id}),flight);
 }
 
-export async function writeReplayLog(flight: string, title: string, entry: Omit<ReplayLogEntry,'id'|'picture'>) {
+export async function writeReplayLog(entry: Omit<ReplayLogEntry,'id'|'picture'>) {
   const page=await getNotionClient().pages.create({
     parent:{database_id:replayLogId()},
     properties:{
-      '旅程':wTitle(title),
+      '旅程':wTitle(entry.place+(entry.proactive?' · 主動分享':' · 對話')),
       '時間':wDate(new Date(entry.created).toISOString()),
       '類型':wSelect(entry.proactive?'主動分享':'對話'),
       '你的訊息':wText(entry.message),
       '分身回覆':wText(entry.reply),
       '照片請求':{checkbox:entry.wantsPicture},
-      '航班索引':wText(flight),
+      '航班索引':wText(entry.flight),
       '訊息索引':wText(entry.key),
       '場景':wText(JSON.stringify({scene:entry.scene,note:entry.note})),
     },

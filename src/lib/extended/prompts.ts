@@ -16,6 +16,8 @@ const storyPrompt = `
 
 如果 replay 為 true，航班和筆記是這一站的過去，對話發生在 localTime，也就是這座城市此刻的時間。以 city 和 country 一起辨認目的地，不把同名城市混為一談。描寫眼前的活動及光線時，以 localTime 判斷日夜，就算先前的對話或 arrivedLocalTime 不在同一時段也一樣。日程變了可以自然帶過上一件事。只有聊到當時的航班才用降落時間。不要公開私人筆記，也不把虛構的行程歸給真人。
 
+回放的 previous 是同一個旅行者接續下來的聊天，destination 是每一則當時所在的地方。若剛換城市，可以自然延續一個上站聊過的主題或小掛念；眼前所見、正在做的事、光線和照片都發生在目前的 city。回答重複問到的近況時，依這一刻補充一個新進展或觀察，不重覆上一則相同的句子與敘述。如果 avoidRepeat 有值，用不同的細節和措辭回應。
+
 如果 clockAnswerProvided 為 true，程式會先回答精確的當地時分。只回覆同一則訊息的其他問題，例如「我剛找了個地方坐下」。不要複述時分或自行換算。對方只問時間時，回傳 {"text":"","scene":null}。
 
 如果 pictureRequested 為 true，這則會一起生成一張旅行照片。用一小句像照片說明的話回答，並回傳完整 scene，包括 location、object、action 和 light。對方只說「傳張照片」或是想看看你剛說的畫面時，沿用這一站前面剛聊到的地點、物件和動作。光線依 localTime 調整。如果對方指定要看另一個畫面，可以接著前文換場景。寫出實際能拍到的景物和動作。照片只畫虛構的旅行現場，不取用真人外貌、私人筆記或尚未描述的活動。
@@ -45,7 +47,7 @@ export function activityDelay(last: Message | undefined, now: number): number {
 
 export async function generateMoment(args: {
   station: Station; kind: string; channel: string; history: Message[]; source?: Message;
-  currentLandingNote?: string; previousLandingNote?: string; replay?: boolean; pictureRequested?: boolean;
+  currentLandingNote?: string; previousLandingNote?: string; replay?: boolean; pictureRequested?: boolean; avoidRepeat?: string;
 }): Promise<{ text: string; scene?: Scene }> {
   const now = Date.now();
   const timezone = args.station.timezone;
@@ -63,6 +65,7 @@ export async function generateMoment(args: {
     city: args.station.name,
     country: args.station.country,
     localTime,
+    ...(args.avoidRepeat ? {avoidRepeat:args.avoidRepeat} : {}),
     ...(args.kind==='update' ? {localPeriod} : {}),
     arrivedLocalTime: args.channel === 'group' ? null : localClock(timezone, args.station.arrived),
     ...(args.replay ? { replay:true, timezone, clockAnswerProvided, pictureRequested:Boolean(args.pictureRequested), arrivalDate:timezone && localTime ? new Intl.DateTimeFormat('zh-TW',{
@@ -75,6 +78,7 @@ export async function generateMoment(args: {
       author: m.kind === 'ai' ? `${m.member}的分身` : `${m.member}本人`,
       isYou: m.kind === 'ai' && m.owner === args.station.owner,
       sameStation: m.station === args.station.id,
+      ...(args.replay && m.destination ? {destination:m.destination} : {}),
       minutesAgo: Math.max(0, Math.floor((now - m.created) / 60_000)),
       text: m.text,
       ...(m.owner === args.station.owner && m.station === args.station.id ? { scene: m.scene } : {}),

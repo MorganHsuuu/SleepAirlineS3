@@ -97,13 +97,16 @@ window.ExtendedGlobe = function (select) {
 
     const center=projection.invert([x,y]);
     const show = (coord) => center && d3.geoDistance(center,coord) < 1.54;
-    ctx.setLineDash([3,5]);
     for (const stop of stations) {
       const coord=[stop.lon,stop.lat];
       if (!stop.origin) continue;
       const active=stop.id===selected;
-      shape({ type:'LineString', coordinates:[stop.origin,coord] },null,active?(night?'#f7c0ab':'#a65888'):(night?'#c6b6f0':'#7867a5'),active?1.4:.95);
+      const trail=Number.isFinite(stop.trailOpacity);
+      ctx.setLineDash(trail?[]:[3,5]);
+      ctx.globalAlpha=trail?stop.trailOpacity:1;
+      shape({ type:'LineString', coordinates:[stop.origin,coord] },null,active?(night?'#ffcbb3':'#9f476b'):(night?'#ded0ff':'#5c479c'),active?(trail?2.4:1.4):(trail?1.7:.95));
     }
+    ctx.globalAlpha=1;
     ctx.setLineDash([]);
     if (stations.some((stop) => stop.origin?.[0]===home[0] && stop.origin?.[1]===home[1]) && show(home)) {
       const point=projection(home);
@@ -189,7 +192,10 @@ window.ExtendedGlobe = function (select) {
         }
         const node=elements.get(stop.id);
         node.lastChild.textContent=stop.name;
-        node.setAttribute('aria-label',stop.name+'，'+stop.member+'的近況');
+        const trail=Number.isFinite(stop.trailOpacity);
+        node.classList.toggle('trail-pin',trail);
+        if (trail) node.style.setProperty('--trail-opacity',stop.trailOpacity);
+        node.setAttribute('aria-label',trail?'回看'+stop.name:stop.name+'，'+stop.member+'的近況');
       }
       const stop=data.find((s) => s.id===id);
       if (stop?.story) {
