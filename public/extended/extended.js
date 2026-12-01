@@ -416,6 +416,7 @@ if(location.protocol==='file:') {
   $('quick-row').append(link);
 } else {
   void request('/status').then(result=>{
+    if(result.researcher) return location.replace('/extend');
     if(result.authenticated) return bootLive();
     if(result.available && /^\/extend\/?$/.test(location.pathname) && !$('login').open) $('login').showModal();
   }).catch(()=>{});

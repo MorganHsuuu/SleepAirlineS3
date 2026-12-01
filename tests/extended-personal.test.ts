@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID, scryptSync } from 'node:crypto';
 import test from 'node:test';
 import express from 'express';
 import OpenAI from 'openai';
@@ -8,19 +8,21 @@ import { getNotionClient } from '../src/lib/notion/client';
 
 test('personal diary and archived journeys stay scoped to the signed-in traveler', async (t) => {
   const passengerId='PAX-TESTPERSONAL';
-  const code='synthetic-code-test-only-with-enough-length';
-  const codeHash=createHash('sha256').update(code).digest('hex');
+  const otherPassenger='PAX-OTHERTRAVELER';
+  const name='測試旅人';
+  const researcherPassword='test-research-only';
+  const salt='0123456789abcdef0123456789abcdef';
   Object.assign(process.env,{
     NOTION_API_KEY:'mock-notion',NOTION_DASHBOARD_DB_ID:'mock-flight-log',SLEEP_AIRLINE_DATA_MODE:'live',
     OPENAI_API_KEY:'mock-openai',EXTENDED_SESSION_SECRET:'mock-personal-secret-at-least-32-characters',
-    EXTENDED_MEMBERS_JSON:JSON.stringify([{passengerId,alias:'測試旅人',codeHash}]),
+    EXTENDED_RESEARCHER_PASSWORD_HASH:salt+':'+scryptSync(researcherPassword,salt,32).toString('hex'),
   });
   const notion=getNotionClient();
   const text=(plain_text:string)=>({rich_text:[{plain_text}]});
   const date=(at:string)=>({date:{start:at}});
   const page={
     id:'mock-landing-page',properties:{
-      'Passenger ID':text(passengerId),'Flight ID':text('mock-flight'),
+      'Passenger ID':text(passengerId),'Name':text(name),'Flight ID':text('mock-flight'),
       'Status':{select:{name:'landed'}},'Takeoff Time':date('2026-11-26T10:00:00Z'),
       'Landing Time':date('2026-11-27T02:00:00Z'),'Arrival Location':text('Ubud, Indonesia'),
       'Arrival Longitude':{number:115.2654},'Arrival Latitude':{number:-8.5098},
@@ -37,7 +39,12 @@ test('personal diary and archived journeys stay scoped to the signed-in traveler
     },
   };
   const unrelated={...past,id:'someone-else',properties:{...past.properties,'Passenger ID':text('PAX-NOTTHEOWNER')}};
-  t.mock.method(notion.databases,'query',async (args:{page_size:number;start_cursor?:string})=>{
+  t.mock.method(notion.databases,'query',async (args:{page_size:number;start_cursor?:string;filter?:{and:Array<{property:string;rich_text?:{equals?:string}}>}})=>{
+    if (args.page_size===1 && !args.filter?.and.some(term=>term.property==='Status')) {
+      const id=args.filter?.and.find(term=>term.property==='Passenger ID')?.rich_text?.equals;
+      if (id===otherPassenger) return {results:[{...page,properties:{...page.properties,'Passenger ID':text(otherPassenger),'Name':text('另一位旅客')}}],next_cursor:null};
+      if (id!==passengerId) return {results:[],next_cursor:null};
+    }
     if(args.page_size===6) return args.start_cursor
       ? {results:[past,unrelated],next_cursor:null}
       : {results:[page],next_cursor:'test-cursor'};
@@ -82,8 +89,8 @@ test('personal diary and archived journeys stay scoped to the signed-in traveler
   assert.equal((await call('/state')).status,401);
   assert.equal((await call('/flights')).status,401);
   assert.equal((await call('/history')).status,401);
-  assert.equal((await call('/session',{passenger:passengerId,code:'incorrect-code-in-test-long-enough'})).status,401);
-  const login=await call('/session',{passenger:passengerId,code});
+  assert.equal((await call('/session',{passenger:passengerId,name:'不同的名字'})).status,401);
+  const login=await call('/session',{passenger:passengerId,name});
   assert.equal(login.status,200);
   cookie=login.headers.get('set-cookie')!.split(';')[0];
   type ResponseState = {station:{id:string;timezone:string};note:string;messages:Array<{text:string;kind:string}>};
@@ -105,10 +112,7 @@ test('personal diary and archived journeys stay scoped to the signed-in traveler
   assert.match(flightList.items[0].photo,/^\/api\/extended\/personal\/landing-photo\?ref=/);
   const olderChat=await (await call('/history?cursor=test-cursor')).json() as {groups:unknown[]};
   assert.equal(olderChat.groups.length,1);
-  const otherPassenger='PAX-OTHERTRAVELER';
-  const members=process.env.EXTENDED_MEMBERS_JSON;
-  process.env.EXTENDED_MEMBERS_JSON=JSON.stringify([...JSON.parse(members!),{passengerId:otherPassenger,alias:'另一位旅客',codeHash}]);
-  const otherLogin=await call('/session',{passenger:otherPassenger,code});
+  const otherLogin=await call('/session',{passenger:otherPassenger,name:'另一位旅客'});
   assert.equal(otherLogin.status,200);
   const previousCookie=cookie;
   cookie=otherLogin.headers.get('set-cookie')!.split(';')[0];
@@ -116,7 +120,20 @@ test('personal diary and archived journeys stay scoped to the signed-in traveler
   assert.deepEqual((await (await call('/history')).json() as {groups:unknown[]}).groups,[]);
   assert.equal((await call('/landing-photo?ref='+ref)).status,404);
   cookie=previousCookie;
-  process.env.EXTENDED_MEMBERS_JSON=members;
+  assert.equal((await call('/researcher/select',{passenger:passengerId})).status,401);
+  assert.equal((await call('/researcher/session',{password:'wrong-password'})).status,401);
+  const researchLogin=await call('/researcher/session',{password:researcherPassword});
+  assert.equal(researchLogin.status,200);
+  cookie=researchLogin.headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await call('/flights')).status,401);
+  const selection=await call('/researcher/select',{passenger:passengerId});
+  assert.equal(selection.status,200);
+  cookie=selection.headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await call('/flights')).status,200);
+  assert.equal((await call('/note',{note:'唯讀測試'})).status,403);
+  assert.equal((await call('/turn',{action:'chat'})).status,403);
+  assert.equal((await call('/photo',{id:'test'})).status,403);
+  cookie=previousCookie;
   const archive=await (await call('/journey?ref='+ref)).json() as ResponseState;
   assert.equal(archive.note,'舊航班筆記');
   assert.equal((await call('/journey?ref='+ref.replace('previous','somebody'))).status,404);

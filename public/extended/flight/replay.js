@@ -13,7 +13,7 @@ const takeoffTime = 320, landingTime = 180;
 
 let current, selectedIndex=-1, aiReady=false, serverClockOffset=0, flightsLoading=false;
 let shareEnabled=true, shareTimer, sharePending, sharesSent=0, lastSent=0;
-let windowRequest=0, noteRequest=0, windowStop, historyCursor, authenticated=false;
+let windowRequest=0, noteRequest=0, windowStop, historyCursor, authenticated=false, researcher=false, sessionScope;
 let trailPosition=0, paintedIndex=-1, paintedInFlight=false, settleFrame;
 let playback;
 
@@ -363,6 +363,7 @@ function renderChat(forceScroll=false) {
   updateReplayClock();
   const disabled=!aiReady || !chat.historyReady || !current || !mappable(current) || Boolean(chat.pending);
   for (const id of ['replay-ask','replay-photo','replay-send','replay-message']) $(id).disabled=disabled;
+  for (const id of ['replay-ask','replay-photo','replay-composer','replay-share']) $(id).hidden=researcher;
   $('note-open').disabled=!current?.stationId || Boolean(chat.pending);
   $('older-chat').hidden=!historyCursor;
   $('older-chat').disabled=chat.historyLoading;
@@ -372,7 +373,7 @@ function renderChat(forceScroll=false) {
   if ($('replay-message').value!==chat.draft) $('replay-message').value=chat.draft;
   $('replay-reload-history').hidden=!chat.historyError;
   $('replay-chat-feedback').textContent=chat.historyError || (chat.historyLoading?'正在讀取對話…':'') ||
-    chat.error || (chat.pending?'正在回覆…':'') || (chat.historyReady && !aiReady?'暫時無法使用 AI。':'');
+    chat.error || (chat.pending?'正在回覆…':'') || (researcher?'研發者查閱模式':chat.historyReady && !aiReady?'暫時無法使用 AI。':'');
   const scroll=$('chat-scroll'),messages=$('replay-messages');
   const wasAtEnd=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<80;
   const turns=chat.pending?[...chat.turns,{role:'user',text:chat.pending,created:lastSent+serverClockOffset}]:chat.turns;
@@ -423,11 +424,12 @@ function renderChat(forceScroll=false) {
 }
 
 async function request(path, body) {
-  const response=await fetch(api+path,body===undefined?{cache:'no-store'}:{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
+  const headers=sessionScope?{'X-Extended-Scope':sessionScope}:{};
+  const response=await fetch(api+path,body===undefined?{cache:'no-store',headers}:{
+    method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body),
   });
   const result=await response.json().catch(()=>({}));
-  if (response.status===401 && authenticated) location.reload();
+  if (result.sessionChanged || (response.status===401 && authenticated)) location.reload();
   if (!response.ok) throw new Error(result.error||'暫時無法連接旅程。');
   return result;
 }
@@ -559,7 +561,7 @@ async function loadFlights() {
   finally { flightsLoading=false; }
 }
 
-async function openNote(item,readOnly=false) {
+async function openNote(item,readOnly=researcher) {
   if (!item?.reference) return;
   const version=++noteRequest;
   const feedback=$('note-feedback'), form=$('note-form');
@@ -603,8 +605,38 @@ async function connect() {
   await loadHistory();
 }
 
+function openResearcher() {
+  $('researcher-feedback').textContent='';
+  $('researcher-login').hidden=researcher;
+  $('researcher-select').hidden=!researcher;
+  if ($('login').open) $('login').close();
+  $('researcher').showModal();
+}
+$('researcher-open').onclick=openResearcher;
+$('researcher-switch').onclick=openResearcher;
+for (const [id,path] of [['researcher-login','session'],['researcher-select','select']]) {
+  $(id).onsubmit=async event=>{
+    event.preventDefault();
+    const form=event.currentTarget, submit=event.submitter, feedback=$('researcher-feedback');
+    submit.disabled=true;
+    feedback.textContent='';
+    try {
+      await request('/researcher/'+path,Object.fromEntries(new FormData(form)));
+      form.reset();
+      if (path==='select') { location.reload();return; }
+      researcher=true;
+      $('researcher-login').hidden=true;
+      $('researcher-select').hidden=false;
+      $('researcher-switch').hidden=false;
+      $('researcher-select').querySelector('input').focus();
+      $('account').lastElementChild.textContent='登出';
+    } catch (error) { feedback.textContent=error.message; }
+    finally { submit.disabled=false; }
+  };
+}
+
 $('account').onclick=async ()=>{
-  if (!authenticated) { $('login').showModal();return; }
+  if (!authenticated && !researcher) { $('login').showModal();return; }
   try { await request('/logout',{});location.reload(); }
   catch (error) { $('trail-feedback').textContent=error.message; }
 };
@@ -614,14 +646,15 @@ $('login-form').onsubmit=async event=>{
   submit.disabled=true;
   feedback.textContent='';
   try {
-    await request('/session',Object.fromEntries(new FormData(form)));
+    const {scope}=await request('/session',Object.fromEntries(new FormData(form)));
+    sessionScope=scope;
     form.reset();
     $('login').close();
     await connect();
   } catch (error) { feedback.textContent=error.message; }
   finally { submit.disabled=false; }
 };
-for (const button of document.querySelectorAll('[data-close="login"],[data-close="note"]')) {
+for (const button of document.querySelectorAll('[data-close="login"],[data-close="note"],[data-close="researcher"]')) {
   button.onclick=()=>$(button.dataset.close).close();
 }
 $('note-open').onclick=()=>void openNote(current);
@@ -682,7 +715,17 @@ document.addEventListener('visibilitychange',()=>{
 
 void request('/status').then(result=>{
   $('account').disabled=!result.available;
+  $('researcher-open').hidden=!result.researcherAvailable;
+  researcher=result.researcher;
+  sessionScope=result.scope;
+  $('researcher-switch').hidden=!researcher;
   if (result.authenticated) return connect();
+  if (researcher) {
+    $('account').lastElementChild.textContent='登出';
+    $('trail-place').textContent='輸入乘客編號查看旅程';
+    openResearcher();
+    return;
+  }
   $('trail-place').textContent='連接旅程後顯示航跡';
   $('chat-place').textContent='連接旅程後開始對話';
   if (result.available && !$('login').open) $('login').showModal();

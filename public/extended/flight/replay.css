@@ -105,3 +105,6 @@
 .replay #account .icon{width:15px;height:15px}
 .replay #older-chat{display:flex;margin:0 auto 12px}
 .replay #window-note{margin-left:auto;flex:none}
+
+.replay #researcher-open{margin:12px 0 0 7px}
+.replay #researcher-switch{font-size:12px;white-space:nowrap}

@@ -1,5 +1,5 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { Router, type Request } from 'express';
+import { createHash, createHmac, scryptSync, timingSafeEqual } from 'node:crypto';
+import { Router, type Request, type Response } from 'express';
 import { CITIES } from '../../data/cities';
 import { openAiApiKey } from '../ai/openai-env';
 import { loadPreviousArrivalStory } from '../flight/arrival-story';
@@ -7,7 +7,6 @@ import { getNotionClient, isNotionConfigured, readFirstFileUrl } from '../notion
 import { getArchivedLandingScenery } from '../notion/landscape-images';
 import { parseFlight } from '../notion/flights';
 import { uploadImageToNotion } from '../notion/notion-file-upload';
-import { findPassenger } from '../pairing/notion-store';
 import { type Message, type Station } from './model';
 import { generateMoment, generatePicture, replayPlaceName } from './prompts';
 import { demoChat } from './demo-chat';
@@ -20,7 +19,9 @@ const noteLabel = 'Sleep Airline · Extended 降落筆記\n';
 const photoLabel = 'Sleep Airline Extended photo: ';
 const blockVersion = '2025-09-03';
 
-type Identity = { passengerId: string; alias: string };
+type Identity = { passengerId: string; alias: string; researcher?: string };
+const researcherAge=8*60*60_000;
+const attempts=new Map<string,{count:number;until:number}>();
 type TextPart = { plain_text?: string; text?: { content?: string } };
 type Props = Record<string, { type?: string; rich_text?: TextPart[] }>;
 type Landing = NonNullable<Awaited<ReturnType<typeof getLanding>>>;
@@ -36,28 +37,59 @@ function equal(a: string, b: string) {
 }
 function isReady() { return isNotionConfigured() && Boolean(process.env.NOTION_DASHBOARD_DB_ID) && signingKey().length >= 32; }
 function validId(id: unknown): id is string { return typeof id === 'string' && /^PAX-[A-Z0-9]{8,36}$/i.test(id); }
-function verifiedIdentity(req: Request): Identity | null {
-  const raw = (req.get('cookie') || '').split(/;\s*/).find((p) => p.startsWith(cookieName + '='))?.slice(cookieName.length+1) || '';
-  const [payload, mac, extra] = raw.slice(0, 1024).split('.');
+function researcherConfig() {
+  const value=process.env.EXTENDED_RESEARCHER_PASSWORD_HASH?.trim() || '';
+  return /^[a-f0-9]{32}:[a-f0-9]{64}$/.test(value)?value:'';
+}
+function researcherStamp() {
+  const value=researcherConfig();
+  return value?signature('researcher:'+value):'';
+}
+function readSession(req: Request): Identity | null {
+  const raw = (req.get('cookie') || '').split(/;\s*/).find(p=>p.startsWith(cookieName+'='))?.slice(cookieName.length+1) || '';
+  const [payload,mac,extra]=raw.slice(0,1024).split('.');
   if (!isReady() || !payload || !mac || extra || !equal(signature(payload),mac)) return null;
   try {
-    const data = JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));
-    if (validId(data.passengerId) && typeof data.alias==='string' && Number.isFinite(data.exp) && data.exp > Date.now()) {
-      return { passengerId: data.passengerId, alias: data.alias };
-    }
+    const {passengerId,alias,researcher,exp}=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));
+    if (!Number.isFinite(exp) || exp<=Date.now() || typeof alias!=='string') return null;
+    if (researcher!==undefined) {
+      const stamp=researcherStamp();
+      if (!stamp || typeof researcher!=='string' || !equal(stamp,researcher)) return null;
+      if (passengerId==='' || validId(passengerId)) return {passengerId,alias,researcher};
+    } else if (validId(passengerId)) return {passengerId,alias};
   } catch { /* malformed session */ }
   return null;
 }
-async function login(passengerId: string, code: string): Promise<Identity | null> {
-  const digest = hash(code);
-  try {
-    const list: Array<Identity & { codeHash: string }> = JSON.parse(process.env.EXTENDED_MEMBERS_JSON || '[]');
-    const invite = list.find((x) => x?.passengerId===passengerId && typeof x.codeHash==='string' && equal(x.codeHash,digest));
-    if (invite) return { passengerId, alias: String(invite.alias || '').trim().slice(0,40) };
-  } catch { /* pairing is still available */ }
-  if (!process.env.NOTION_PAIRING_DB_ID || !process.env.NOTION_PARENT_PAGE_ID) return null;
-  const passenger = await findPassenger(passengerId);
-  return passenger && equal(passenger.recoveryHash,digest) ? { passengerId,alias:passenger.displayName } : null;
+function setSession(res: Response, user: Identity) {
+  const maxAge=user.researcher?researcherAge:cookieAge;
+  const payload=Buffer.from(JSON.stringify({...user,exp:Date.now()+maxAge})).toString('base64url');
+  res.cookie(cookieName,payload+'.'+signature(payload),{path:'/api/extended/personal',httpOnly:true,sameSite:'strict',secure:Boolean(process.env.VERCEL),maxAge});
+}
+function sessionScope(user: Identity) {
+  return signature((user.researcher?'researcher':'traveler')+':'+user.passengerId).slice(0,32);
+}
+function withinLoginLimit(req: Request) {
+  const now=Date.now(), ip=(process.env.VERCEL && req.get('x-vercel-forwarded-for')) || req.ip || '';
+  for (const [key,entry] of attempts) if (entry.until<=now) attempts.delete(key);
+  const entry=attempts.get(ip);
+  if (entry) return ++entry.count<=24;
+  if (attempts.size>=4096) return false;
+  attempts.set(ip,{count:1,until:now+10*60_000});
+  return true;
+}
+async function passengerRecord(passengerId: string, named: boolean) {
+  const page=await getNotionClient().databases.query({
+    database_id:process.env.NOTION_DASHBOARD_DB_ID!,
+    filter:{and:[
+      {property:'Passenger ID',rich_text:{equals:passengerId}},
+      ...(named?[{property:'Name',rich_text:{is_not_empty:true as const}}]:[]),
+    ]},
+    sorts:[{timestamp:'last_edited_time',direction:'descending'}],
+    page_size:1,
+  });
+  const row=page.results[0] as {properties?:Props}|undefined;
+  if (!row?.properties || plain(row.properties['Passenger ID']?.rich_text)!==passengerId) return null;
+  return {passengerId,alias:plain(row.properties.Name?.rich_text).trim()};
 }
 
 const plain = (values?: TextPart[]) => (values || []).map((p) => p.plain_text ?? p.text?.content ?? '').join('');
@@ -229,26 +261,61 @@ router.use((req,res,next) => {
   return next();
 });
 
-router.get('/status',(req,res) => res.json({ available:isReady(), authenticated:Boolean(verifiedIdentity(req)), ai:Boolean(openAiApiKey()) }));
+router.get('/status',(req,res) => {
+  const session=readSession(req);
+  res.json({available:isReady(),authenticated:Boolean(session?.passengerId),
+    researcher:Boolean(session?.researcher),scope:session?.passengerId?sessionScope(session):undefined,
+    researcherAvailable:Boolean(researcherConfig()),ai:!session?.researcher && Boolean(openAiApiKey())});
+});
 router.post('/session',async (req,res) => {
-  if (!isReady()) return res.status(503).json({error:'這個環境還沒連接 V3，你可以先試玩示範。'});
-  const {passenger,code}=req.body || {};
-  if (!validId(passenger) || typeof code!=='string' || code.trim().length<24 || code.length>128) {
-    return res.status(401).json({error:'旅客編號或登入碼不符。'});
+  if (!isReady()) return res.status(503).json({error:'目前無法連接旅程。'});
+  if (!withinLoginLimit(req)) return res.status(429).json({error:'登入嘗試過多，請稍後再試。'});
+  const {passenger,name}=req.body || {};
+  const id=typeof passenger==='string'?passenger.trim().toUpperCase():'';
+  if (!validId(id) || typeof name!=='string' || !name.trim() || name.length>80) {
+    return res.status(401).json({error:'旅客編號或姓名不符。'});
   }
   try {
-    const user=await login(passenger.trim().toUpperCase(),code.trim());
-    if (!user) return res.status(401).json({error:'旅客編號或登入碼不符。'});
-    const payload=Buffer.from(JSON.stringify({...user,exp:Date.now()+cookieAge})).toString('base64url');
-    res.cookie(cookieName,payload+'.'+signature(payload),{path:'/api/extended/personal',httpOnly:true,sameSite:'strict',secure:Boolean(process.env.VERCEL),maxAge:cookieAge});
-    return res.json({ok:true});
+    const user=await passengerRecord(id,true);
+    if (!user?.alias || user.alias.normalize('NFC')!==name.trim().normalize('NFC')) {
+      return res.status(401).json({error:'旅客編號或姓名不符。'});
+    }
+    setSession(res,user);
+    return res.json({ok:true,scope:sessionScope(user)});
   } catch { return res.status(503).json({error:'暫時無法連接旅程，請稍後再試。'}); }
+});
+router.post('/researcher/session',(req,res) => {
+  const config=researcherConfig();
+  if (!isReady() || !config) return res.status(503).json({error:'研究者登入尚未開放。'});
+  if (!withinLoginLimit(req)) return res.status(429).json({error:'登入嘗試過多，請稍後再試。'});
+  const password=req.body?.password;
+  const [salt,expected]=config.split(':');
+  if (typeof password!=='string' || password.length>128 || !equal(scryptSync(password,salt,32).toString('hex'),expected)) {
+    return res.status(401).json({error:'研發者密碼不符。'});
+  }
+  setSession(res,{passengerId:'',alias:'',researcher:researcherStamp()});
+  return res.json({ok:true});
+});
+router.post('/researcher/select',async (req,res) => {
+  const researcher=readSession(req)?.researcher;
+  if (!researcher) return res.status(401).json({error:'請先登入研發者入口。'});
+  const id=typeof req.body?.passenger==='string'?req.body.passenger.trim().toUpperCase():'';
+  if (!validId(id)) return res.status(400).json({error:'請輸入有效的乘客編號。'});
+  try {
+    const user=await passengerRecord(id,false);
+    if (!user) return res.status(404).json({error:'找不到這個乘客的旅程。'});
+    setSession(res,{...user,researcher});
+    return res.json({ok:true});
+  } catch { return res.status(503).json({error:'暫時無法讀取旅程。'}); }
 });
 router.post('/demo-chat',demoChat);
 router.post('/logout',(_req,res) => res.clearCookie(cookieName,{path:'/api/extended/personal'}).json({ok:true}));
 router.use((req,res,next) => {
-  const user=verifiedIdentity(req);
-  if(!user) return res.status(401).json({error:'請先連接你的旅程。'});
+  const user=readSession(req);
+  if(!user?.passengerId) return res.status(401).json({error:'請先連接你的旅程。'});
+  const scope=req.get('X-Extended-Scope');
+  if (scope && !equal(scope,sessionScope(user))) return res.status(409).json({sessionChanged:true,error:'旅程已切換。'});
+  if(user.researcher && req.method!=='GET' && req.method!=='HEAD') return res.status(403).json({error:'研發者查閱模式為唯讀。'});
   res.locals.user=user;
   return next();
 });
@@ -258,7 +325,7 @@ router.get('/state',async (_req,res) => {
     const landing=await getLanding(res.locals.user);
     if (!landing) return res.json({station:null,note:'',canNote:false,ai:Boolean(openAiApiKey()),messages:[]});
     const data=await history(landing);
-    return res.json({station:landing.station,note:data.note,canNote:true,ai:Boolean(openAiApiKey()),messages:publicHistory(data)});
+    return res.json({station:landing.station,note:data.note,canNote:!res.locals.user.researcher,ai:!res.locals.user.researcher && Boolean(openAiApiKey()),messages:publicHistory(data)});
   } catch { return res.status(502).json({error:'暫時讀不到你的旅程，請稍後再試。'}); }
 });
 
@@ -277,7 +344,7 @@ router.get('/flights',async (_req,res) => {
       }
       cursor=next||undefined;
     } while (cursor);
-    return res.json({items,ai:Boolean(openAiApiKey()),serverTime:Date.now()});
+    return res.json({items,ai:!user.researcher && Boolean(openAiApiKey()),serverTime:Date.now()});
   } catch { return res.status(502).json({error:'暫時讀不到航跡，請再試一次。'}); }
 });
 
