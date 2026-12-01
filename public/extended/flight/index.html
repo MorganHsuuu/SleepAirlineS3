@@ -87,7 +87,11 @@
         </div>
         <div class="trail-dates">
           <span id="trail-start"></span>
-          <button type="button" id="trail-play" class="glass pill" aria-controls="world" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>播放全程</span></button>
+          <div class="trail-transport">
+            <button type="button" id="trail-prev" class="glass circle trail-step" aria-label="上一趟航程" title="上一趟航程" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+            <button type="button" id="trail-play" class="glass pill" aria-controls="world" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>播放全程</span></button>
+            <button type="button" id="trail-next" class="glass circle trail-step" aria-label="下一趟航程" title="下一趟航程" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
+          </div>
           <span id="trail-end"></span>
         </div>
         <p class="feedback" id="trail-feedback" role="status"></p>

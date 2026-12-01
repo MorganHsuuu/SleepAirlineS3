@@ -75,10 +75,21 @@ function openStory(story) {
 
 function positionSlider(position) {
   trailPosition=position;
+  const nearest=Math.round(position);
+  $('trail-prev').disabled=nearest<=0;
+  $('trail-next').disabled=nearest>=stops.length-1;
   const fraction=position/Math.max(1,stops.length-1);
   $('trail-slider').value=String(position);
   $('trail-scrubber').style.setProperty('--trail-position',fraction);
   $('trail-scrubber').style.setProperty('--trail-progress',fraction*100+'%');
+}
+
+function stepFlight(direction) {
+  const index=Math.round(trailPosition)+direction;
+  if (!stops[index]) return;
+  stopPlayback();
+  closeWindow();
+  selectStop(index,true);
 }
 
 function selectStop(index,focus=false,immediate=false) {
@@ -232,6 +243,7 @@ function setMapStops(items) {
   $('trail-thumb').hidden=!stops.length;
   $('trail-latest').disabled=!stops.length;
   if (!stops.length) {
+    positionSlider(0);
     cancelAnimationFrame(settleFrame);
     paintedIndex=selectedIndex=-1;
     globe.endFlight();
@@ -747,6 +759,8 @@ $('trail-slider').onkeydown=event=>{
   landAt(Math.max(0,Math.min(stops.length-1,index)));
 };
 $('trail-play').onclick=togglePlayback;
+$('trail-prev').onclick=()=>stepFlight(-1);
+$('trail-next').onclick=()=>stepFlight(1);
 $('trail-latest').onclick=()=>{
   stopPlayback();
   selectStop(stops.length-1,true);
