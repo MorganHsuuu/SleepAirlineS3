@@ -30,6 +30,7 @@ export type Message = {
   kind: 'human' | 'ai';
   channel: 'group' | string;
   station?: string;
+  destination?: string;
   replyTo?: string;
   addressedTo?: { kind: Message['kind']; member: string };
   text: string;
@@ -37,6 +38,8 @@ export type Message = {
   scene?: Scene;
   image?: boolean;
   noteMessage?: boolean;
+  proactive?: boolean;
+  pictureRequested?: boolean;
 };
 
 export type Job = {

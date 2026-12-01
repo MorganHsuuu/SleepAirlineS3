@@ -80,6 +80,8 @@ test('personal diary and archived journeys stay scoped to the signed-in traveler
     });
   }
   assert.equal((await call('/state')).status,401);
+  assert.equal((await call('/flights')).status,401);
+  assert.equal((await call('/history')).status,401);
   assert.equal((await call('/session',{passenger:passengerId,code:'incorrect-code-in-test-long-enough'})).status,401);
   const login=await call('/session',{passenger:passengerId,code});
   assert.equal(login.status,200);
@@ -98,6 +100,23 @@ test('personal diary and archived journeys stay scoped to the signed-in traveler
   assert.equal(older.items.length,1);
   assert.equal(older.items[0].stationId,null);
   const ref=older.items[0].reference;
+  const flightList=await (await call('/flights')).json() as Timeline;
+  assert.equal(flightList.items.length,1);
+  assert.match(flightList.items[0].photo,/^\/api\/extended\/personal\/landing-photo\?ref=/);
+  const olderChat=await (await call('/history?cursor=test-cursor')).json() as {groups:unknown[]};
+  assert.equal(olderChat.groups.length,1);
+  const otherPassenger='PAX-OTHERTRAVELER';
+  const members=process.env.EXTENDED_MEMBERS_JSON;
+  process.env.EXTENDED_MEMBERS_JSON=JSON.stringify([...JSON.parse(members!),{passengerId:otherPassenger,alias:'另一位旅客',codeHash}]);
+  const otherLogin=await call('/session',{passenger:otherPassenger,code});
+  assert.equal(otherLogin.status,200);
+  const previousCookie=cookie;
+  cookie=otherLogin.headers.get('set-cookie')!.split(';')[0];
+  assert.deepEqual((await (await call('/flights')).json() as Timeline).items,[]);
+  assert.deepEqual((await (await call('/history')).json() as {groups:unknown[]}).groups,[]);
+  assert.equal((await call('/landing-photo?ref='+ref)).status,404);
+  cookie=previousCookie;
+  process.env.EXTENDED_MEMBERS_JSON=members;
   const archive=await (await call('/journey?ref='+ref)).json() as ResponseState;
   assert.equal(archive.note,'舊航班筆記');
   assert.equal((await call('/journey?ref='+ref.replace('previous','somebody'))).status,404);
