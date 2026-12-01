@@ -110,8 +110,11 @@ test('personal diary and archived journeys stay scoped to the signed-in traveler
   const flightList=await (await call('/flights')).json() as Timeline;
   assert.equal(flightList.items.length,1);
   assert.match(flightList.items[0].photo,/^\/api\/extended\/personal\/landing-photo\?ref=/);
-  const olderChat=await (await call('/history?cursor=test-cursor')).json() as {groups:unknown[]};
+  const olderChat=await (await call('/history?cursor=test-cursor')).json() as {groups:Array<{reference:string;note:{text:string;created:number}}>};
   assert.equal(olderChat.groups.length,1);
+  assert.deepEqual(olderChat.groups[0],{
+    reference:ref,place:'Ubud・Indonesia',note:{text:'舊航班筆記',created:Date.parse('2026-11-25T02:00:00Z')},messages:[],
+  });
   const otherLogin=await call('/session',{passenger:otherPassenger,name:'另一位旅客'});
   assert.equal(otherLogin.status,200);
   const previousCookie=cookie;
@@ -141,7 +144,11 @@ test('personal diary and archived journeys stay scoped to the signed-in traveler
   const station=start.station.id;
   const note='今天想好好休息，睡前把簡報收完了。';
   assert.equal((await call('/note',{station:'different-flight',note,previous:start.note})).status,409);
-  assert.equal((await call('/note',{station,note,previous:start.note})).status,200);
+  const write=await call('/note',{station,note,previous:start.note});
+  assert.equal(write.status,200);
+  assert.equal((await write.json() as {noteEntry:{text:string}}).noteEntry.text,note);
+  const chat=await (await call('/history')).json() as {groups:Array<{note:{text:string}}>};
+  assert.equal(chat.groups[0].note.text,note);
   assert.equal((await call('/note',{station,note:'過時的編輯',previous:start.note})).status,409);
   assert.equal(blocks.filter((b)=>b.type==='quote').length,1);
   const saved=await (await call('/state')).json() as ResponseState;

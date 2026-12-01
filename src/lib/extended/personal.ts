@@ -163,6 +163,7 @@ async function notesAndHistory(pageId: string, legacyNote = '') {
   const entries = new Map<string, Entry>();
   const photos = new Map<string,string>();
   let noteId: string | undefined;
+  let noteCreated: number | undefined;
   let note = legacyNote;
   let cursor: string | undefined;
   do {
@@ -170,7 +171,12 @@ async function notesAndHistory(pageId: string, legacyNote = '') {
     for (const block of page.results) {
       if ('quote' in block) {
         const text = plain(block.quote.rich_text);
-        if (text.startsWith(noteLabel)) { noteId=block.id;note=text.slice(noteLabel.length); }
+        if (text.startsWith(noteLabel)) {
+          noteId=block.id;
+          note=text.slice(noteLabel.length);
+          const created=Date.parse(block.created_time);
+          noteCreated=Number.isFinite(created)?created:undefined;
+        }
       }
       if ('code' in block && plain(block.code.caption)===blockLabel) {
         try {
@@ -185,7 +191,7 @@ async function notesAndHistory(pageId: string, legacyNote = '') {
     }
     cursor = page.next_cursor || undefined;
   } while (cursor);
-  return { entries, photos, note, noteId, messages:[...entries.values()].flatMap((ent) => ent.messages) };
+  return { entries, photos, note, noteId, noteCreated, messages:[...entries.values()].flatMap((ent) => ent.messages) };
 }
 function history(landing: Landing) {
   return notesAndHistory(landing.flight.notionId,landing.legacyNote);
@@ -358,8 +364,10 @@ router.get('/history',async (req,res) => {
     const groups=[];
     for (const journey of journeys) {
       const {name,country,timezone}=journey.label;
-      const data=await notesAndHistory(journey.flight.notionId);
-      groups.push({station:journey.station?.id,place:replayPlaceName(name,country,timezone),messages:publicHistory(data,true)});
+      const data=await notesAndHistory(journey.flight.notionId,journey.legacyNote);
+      const reference=journeyReference(res.locals.user,journey.flight.notionId);
+      const note=data.note.trim()?{text:data.note,created:data.noteCreated??journey.label.arrived}:null;
+      groups.push({reference,station:journey.station?.id,place:replayPlaceName(name,country,timezone),note,messages:publicHistory(data,true)});
     }
     return res.json({groups,next});
   } catch { return res.status(502).json({error:'暫時讀不到對話紀錄，請再試一次。'}); }
@@ -418,13 +426,19 @@ router.post('/note',async (req,res) => {
     }
     // Keep the new diary under its own flight page. The legacy tracking feed exposes
     // the Immigration Note field, so a private Extended note must use a separate block.
+    let created=saved.noteCreated??landing.label.arrived;
     if(note!==saved.note) {
       const quote={rich_text:rich(noteLabel+note)};
       const client=getNotionClient();
       if(saved.noteId) await client.blocks.update({block_id:saved.noteId,quote});
-      else await client.blocks.children.append({block_id:landing.flight.notionId,children:[{object:'block',type:'quote',quote}]});
+      else {
+        const result=await client.blocks.children.append({block_id:landing.flight.notionId,children:[{object:'block',type:'quote',quote}]});
+        const block=result.results[0];
+        const at=block && 'created_time' in block?Date.parse(block.created_time):NaN;
+        created=Number.isFinite(at)?at:Date.now();
+      }
     }
-    return res.json({note,saved:true,ai:Boolean(openAiApiKey())});
+    return res.json({note,noteEntry:note?{text:note,created}:null,saved:true,ai:Boolean(openAiApiKey())});
   } catch { return res.status(503).json({error:'筆記沒能儲存，請再試一次。'}); }
 });
 

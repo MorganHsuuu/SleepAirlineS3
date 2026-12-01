@@ -75,6 +75,8 @@
 .replay .chat-marker:before,.replay .chat-marker:after{content:"";width:20px;height:1px;background:var(--line)}
 .replay .message-time{display:block;margin:4px 5px 0;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
 .replay .mine .message-time{text-align:right}
+.replay .diary-message .bubble{background:var(--field);border-color:var(--accent2)}
+.replay .diary-message .metadata{color:var(--accent)}
 .replay .chat-bottom .feedback:not(:empty){margin-top:7px}
 .replay #replay-reload-history,.replay .photo-retry{margin-top:7px}
 .replay .photo-card img{max-height:360px}

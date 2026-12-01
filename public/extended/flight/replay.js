@@ -6,6 +6,7 @@ const taipei = 'Asia/Taipei';
 const formatDay = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,month:'numeric',day:'numeric'});
 const chat = {turns:[],draft:'',pending:'',retry:null,error:'',historyReady:false,historyLoading:false,historyError:''};
 const stops = [];
+const landingNotes = new Map();
 const globe = window.ExtendedGlobe(openStopWindow,{trail:true,onCountry:openCountryWindow,onDrag:pausePlayback,onStory:openStory,onDraw:placeWindow,bluePalette:true});
 const quietBeforeShare = 75_000;
 const regionNames = new Intl.DisplayNames('zh-TW',{type:'region'});
@@ -412,7 +413,8 @@ function renderChat(forceScroll=false) {
     chat.error || (chat.pending?'正在回覆…':'') || (researcher?'研發者查閱模式':chat.historyReady && !aiReady?'暫時無法使用 AI。':'');
   const scroll=$('chat-scroll'),messages=$('replay-messages');
   const wasAtEnd=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<80;
-  const turns=chat.pending?[...chat.turns,{role:'user',text:chat.pending,created:lastSent+serverClockOffset}]:chat.turns;
+  const turns=[...chat.turns,...landingNotes.values()].sort((a,b)=>a.created-b.created);
+  if (chat.pending) turns.push({role:'user',text:chat.pending,created:lastSent+serverClockOffset});
   const rows=[];
   if (!turns.length && chat.historyReady) rows.push(el('p','empty','還沒有對話。想知道另一個你在做什麼，可以打聲招呼。'));
   let previousStop;
@@ -423,13 +425,13 @@ function renderChat(forceScroll=false) {
       rows.push(el('div','chat-marker',[date,turn.place].filter(Boolean).join(' · ')));
       previousStop=place;
     }
-    const mine=turn.role==='user';
-    const row=el('div',mine?'message mine':'message'),avatar=el('span','avatar');
+    const isNote=turn.role==='note', mine=turn.role!=='assistant';
+    const row=el('div',isNote?'message mine diary-message':mine?'message mine':'message'),avatar=el('span','avatar');
     if (turn.id) {
       row.id='travel-message-'+turn.id;
       row.tabIndex=-1;
     }
-    avatar.append(icon(mine?'user':'spark'));
+    avatar.append(icon(isNote?'note':mine?'user':'spark'));
     avatar.setAttribute('aria-hidden','true');
     const pack=el('div','pack'),bubble=el('div','bubble');
     bubble.append(el('p','',turn.text));
@@ -444,7 +446,7 @@ function renderChat(forceScroll=false) {
         bubble.append(retry);
       }
     }
-    pack.append(el('div','metadata',mine?'你':turn.proactive?'AI 分身 · 主動分享':'AI 分身'),bubble);
+    pack.append(el('div','metadata',isNote?'降落筆記 · '+turn.place:mine?'你':turn.proactive?'AI 分身 · 主動分享':'AI 分身'),bubble);
     const timestamp=timeString(turn.created,taipei,true);
     if (timestamp) {
       const time=el('time','message-time',timestamp);
@@ -473,6 +475,7 @@ async function request(path, body) {
 function mergeMessages(messages, station, place) {
   const existing=new Map(chat.turns.map(turn=>[turn.id,turn]));
   for (const message of messages) {
+    if (message.noteMessage) continue;
     const turn=existing.get(message.id)||{};
     Object.assign(turn,{
       id:message.id,role:message.kind==='human'?'user':'assistant',text:message.text,
@@ -490,6 +493,11 @@ function mergeMessages(messages, station, place) {
     paintedIndex=-1;
     paintTrail(selectedIndex,false);
   }
+}
+
+function mergeLandingNote(reference,note,station,place) {
+  if (note) landingNotes.set(reference,{...note,role:'note',flight:station||reference,place});
+  else landingNotes.delete(reference);
 }
 
 async function loadReplayPicture(turn) {
@@ -566,7 +574,10 @@ async function loadHistory(older=false) {
   renderChat();
   try {
     const {groups,next}=await request('/history'+(older?'?cursor='+encodeURIComponent(historyCursor):''));
-    for (const group of groups) mergeMessages(group.messages,group.station,group.place);
+    for (const group of groups) {
+      mergeLandingNote(group.reference,group.note,group.station,group.place);
+      mergeMessages(group.messages,group.station||group.reference,group.place);
+    }
     historyCursor=next;
     chat.historyReady=true;
     if (chat.turns.some(turn=>turn.proactive)) sharesSent=Math.max(1,sharesSent);
@@ -623,7 +634,9 @@ async function openNote(item,readOnly=researcher) {
       if (submit.disabled) return;
       submit.disabled=true;
       try {
-        await request('/note',{station:item.stationId,previous:note,note:textarea.value});
+        const saved=await request('/note',{station:item.stationId,previous:note,note:textarea.value});
+        mergeLandingNote(item.reference,saved.noteEntry,item.stationId,placeName(item));
+        renderChat(true);
       } catch (error) { feedback.textContent=error.message;submit.disabled=false;return; }
       $('note').close();
       if (aiReady && current?.stationId===item.stationId && textarea.value.trim()) {
