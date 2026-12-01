@@ -16,9 +16,11 @@ const storyPrompt = `
 
 如果 replay 為 true，航班和筆記是這一站的過去，對話發生在 localTime，也就是這座城市此刻的時間。以 city 和 country 一起辨認目的地，不把同名城市混為一談。描寫眼前的活動及光線時，以 localTime 判斷日夜，就算先前的對話或 arrivedLocalTime 不在同一時段也一樣。日程變了可以自然帶過上一件事。只有聊到當時的航班才用降落時間。不要公開私人筆記，也不把虛構的行程歸給真人。
 
+回放的 localPeriod 是目前所在地的時段，適用於聊天和主動分享。舊訊息的早晚、天色及使用者提到的所在地都不會改變它。stayDuration 是從最近一次降落到現在經過的時間。幾天沒飛可以自然提到「這幾天都待在這裡」，或說自己在同一座城市慢慢熟悉哪個地方。沒有更新的降落就不說自己剛飛來，也不需要每次報停留時間。如果 stayAnswerProvided 為 true，程式會先回答停留時間，你只回答同一則的其他問題。
+
 回放的 previous 是同一個旅行者接續下來的聊天，destination 是每一則當時所在的地方。若剛換城市，可以自然延續一個上站聊過的主題或小掛念；眼前所見、正在做的事、光線和照片都發生在目前的 city。回答重複問到的近況時，依這一刻補充一個新進展或觀察，不重覆上一則相同的句子與敘述。如果 avoidRepeat 有值，用不同的細節和措辭回應。
 
-如果 clockAnswerProvided 為 true，程式會先回答精確的當地時分。只回覆同一則訊息的其他問題，例如「我剛找了個地方坐下」。不要複述時分或自行換算。對方只問時間時，回傳 {"text":"","scene":null}。
+如果 clockAnswerProvided 為 true，程式會先回答精確的當地時分。如果 clockPlace 與 placeName 不同，clockPlace 是對方另外問的地方，你本人仍在 placeName。只回覆同一則訊息的其他問題，例如「我剛找了個地方坐下」。不要複述時分、時段或自行換算。對方只問時間或停留多久時，回傳 {"text":"","scene":null}。
 
 如果 pictureRequested 為 true，這則會一起生成一張旅行照片。用一小句像照片說明的話回答，並回傳完整 scene，包括 location、object、action 和 light。對方只說「傳張照片」或是想看看你剛說的畫面時，沿用這一站前面剛聊到的地點、物件和動作。光線依 localTime 調整。如果對方指定要看另一個畫面，可以接著前文換場景。寫出實際能拍到的景物和動作。照片只畫虛構的旅行現場，不取用真人外貌、私人筆記或尚未描述的活動。
 
@@ -39,6 +41,42 @@ export function localClock(timezone: string | null, at: number): string | null {
   } catch { return null; }
 }
 
+const melbourne = /墨[爾兒尔]本|melbourne/iu;
+const melbournePlaces = {
+  australia: {name:'墨爾本・澳洲維州',timezone:'Australia/Melbourne'},
+  florida: {name:'墨爾本・美國佛州',timezone:'America/New_York'},
+};
+
+export function replayPlaceName(name: string, country: string, timezone: string|null) {
+  if (melbourne.test(name)) {
+    const match=Object.values(melbournePlaces).find(place=>place.timezone===timezone);
+    if (match) return match.name;
+  }
+  return [name,country].filter(Boolean).join('・');
+}
+
+function localPeriodFor(clock: string|undefined) {
+  if (!clock) return null;
+  const hour=Number(clock.slice(0,2));
+  return hour<5 || hour>=23 ? '深夜' : hour<8 ? '清晨' : hour<11 ? '上午'
+    : hour<14 ? '中午' : hour<17 ? '下午' : hour<19 ? '傍晚' : '夜晚';
+}
+
+function stayDurationFor(arrived: number, now: number) {
+  if (!Number.isFinite(arrived) || arrived>now) return null;
+  const hours=Math.floor((now-arrived)/3_600_000);
+  const days=Math.floor(hours/24);
+  return hours ? [days ? days+' 天' : '',hours%24 ? hours%24+' 小時' : ''].filter(Boolean).join(' ') : '不到 1 小時';
+}
+
+function disagreesWithLocalPeriod(clause: string, period: string|null) {
+  const claim=clause.match(/(?:現在|此刻|眼下|這裡已經|這邊已經).{0,7}(清晨|早上|上午|中午|午後|下午|傍晚|晚上|夜晚|深夜|半夜|凌晨)/u)?.[1]
+    || clause.trim().match(/^(?:這裡|這邊)?(?:已經)?(晚上|夜晚|深夜|半夜|凌晨|中午|下午|早上)(?:了|啦)/u)?.[1];
+  if (!claim || !period) return false;
+  const dark=/^(?:晚上|夜晚|深夜|半夜|凌晨)$/u;
+  return period!=='傍晚' && dark.test(claim)!==dark.test(period);
+}
+
 export function activityDelay(last: Message | undefined, now: number): number {
   if (!last?.scene || now - last.created > 90 * 60_000) return 10_000;
   const delay: Record<Activity, number> = { coffee: 8, meal: 15, walk: 35, transit: 100, rest: 160 };
@@ -53,13 +91,23 @@ export async function generateMoment(args: {
   const timezone = args.station.timezone;
   const localTime = localClock(timezone, now);
   const exactClock = localTime?.slice(-5);
-  const hour = exactClock ? Number(exactClock.slice(0,2)) : null;
-  const localPeriod = hour===null ? null : hour<5 || hour>=23 ? '深夜' : hour<8 ? '清晨'
-    : hour<11 ? '上午' : hour<14 ? '中午' : hour<17 ? '下午' : hour<19 ? '傍晚' : '夜晚';
-  const clockAnswerProvided = Boolean(args.replay && args.source && /(?:現在|此刻|當地|你那[裡里邊]).{0,8}(?:幾點|幾時)|幾點了/u.test(args.source.text));
-  const clockAnswer = clockAnswerProvided
-    ? exactClock ? `我這裡現在 ${exactClock}。` : '我這裡暫時無法確認當地時間。'
+  const localPeriod=localPeriodFor(exactClock);
+  const placeName=replayPlaceName(args.station.name,args.station.country,timezone);
+  const stayDuration=stayDurationFor(args.station.arrived,now);
+  const request=args.replay ? args.source?.text||'' : '';
+  const clockAnswerProvided=/(?:現在|此刻|當地|你那[裡里邊]).{0,12}(?:幾點|幾時|是.{0,3}(?:早上|上午|中午|下午|晚上|夜晚))|幾點了/u.test(request);
+  const otherClock=clockAnswerProvided && melbourne.test(request)
+    ? /澳洲|澳大利[亞亚]|維州|維多利亞|victoria|australia/iu.test(request) ? melbournePlaces.australia
+      : /美[國国]|佛州|佛羅里達|florida/iu.test(request) ? melbournePlaces.florida : null
+    : null;
+  const clockPlace=otherClock?.name || placeName;
+  const answerClock=otherClock ? localClock(otherClock.timezone,now)?.slice(-5) : exactClock;
+  const clockAnswer=clockAnswerProvided
+    ? answerClock ? `${clockPlace}現在 ${answerClock}（${localPeriodFor(answerClock)}）。` : '我這裡暫時無法確認當地時間。'
     : '';
+  const stayAnswerProvided=Boolean(stayDuration && (!otherClock || otherClock.timezone===timezone) &&
+    /(?:待|住|停留|抵達|到了|在這).{0,10}(?:多久|幾[天日]|多少天|第幾天)|第幾天了/u.test(request));
+  const factAnswer=clockAnswer+(stayAnswerProvided ? `我在${placeName}已經待了 ${stayDuration}。` : '');
   const context = {
     replyTo: args.source ? { authorType: args.source.kind, text: args.source.text } : null,
     city: args.station.name,
@@ -68,7 +116,7 @@ export async function generateMoment(args: {
     ...(args.avoidRepeat ? {avoidRepeat:args.avoidRepeat} : {}),
     ...(args.kind==='update' ? {localPeriod} : {}),
     arrivedLocalTime: args.channel === 'group' ? null : localClock(timezone, args.station.arrived),
-    ...(args.replay ? { replay:true, timezone, clockAnswerProvided, pictureRequested:Boolean(args.pictureRequested), arrivalDate:timezone && localTime ? new Intl.DateTimeFormat('zh-TW',{
+    ...(args.replay ? { replay:true, timezone, placeName, localPeriod, stayDuration, stayAnswerProvided, clockAnswerProvided, clockPlace, pictureRequested:Boolean(args.pictureRequested), arrivalDate:timezone && localTime ? new Intl.DateTimeFormat('zh-TW',{
       dateStyle:'long', timeZone:timezone,
     }).format(args.station.arrived) : null } : {}),
     kind: args.kind,
@@ -97,13 +145,15 @@ export async function generateMoment(args: {
   });
   const data = JSON.parse(result.choices[0]?.message.content || '{}');
   const source = data?.scene || {};
-  const reply = clamp(data?.text, 140-clockAnswer.length);
-  const continuation = clockAnswerProvided
+  const reply = clamp(data?.text, 140-factAnswer.length);
+  const continuation = args.replay
     ? reply.split(/(?<=[，,。！？；;\n])/u)
-      .filter(part=>!/(?<!\d)\d{1,2}[:：]\d{2}(?!\d)/u.test(part))
+      .filter(part=>!disagreesWithLocalPeriod(part,localPeriod) &&
+        !(clockAnswerProvided && /(?<!\d)\d{1,2}[:：]\d{2}(?!\d)/u.test(part)) &&
+        !(stayAnswerProvided && /(?:待|住|停留).{0,12}\d+\s*(?:天|小時)/u.test(part)))
       .join('').trim().replace(/[，,；;]+$/u,'。')
     : reply;
-  const text = clockAnswer + continuation;
+  const text = factAnswer + continuation || (args.replay && reply && stayDuration ? `我在${placeName}已經待了 ${stayDuration}。` : '');
   if (!text) throw new Error('Extended reply is empty');
   const scene: Scene = {
     activity: activities.includes(source.activity) ? source.activity : 'walk',

@@ -10,7 +10,7 @@ import { parseFlight } from '../notion/flights';
 import { attachFileUploadToProperty, uploadImageToNotion } from '../notion/notion-file-upload';
 import { findPassenger } from '../pairing/notion-store';
 import { type Message, type Station } from './model';
-import { generateMoment, generatePicture, localClock } from './prompts';
+import { generateMoment, generatePicture, localClock, replayPlaceName } from './prompts';
 import { demoChat } from './demo-chat';
 import { getReplayLogEntry, readReplayLog, replayLogId, replayPictureProperty, writeReplayLog, type ReplayLogEntry } from './replay-log';
 
@@ -415,7 +415,7 @@ async function replayLandings(user: Identity) {
 function replayMapItem(journey: NonNullable<ReturnType<typeof ownJourney>>, user: Identity) {
   const {flight,station,label}=journey;
   const id=journeyReference(user,flight.notionId);
-  return {...label,id,lat:station?.lat,lon:station?.lon,origin:station?.origin,
+  return {...label,id,place:replayPlaceName(label.name,label.country,label.timezone),lat:station?.lat,lon:station?.lon,origin:station?.origin,
     photo:'/api/extended/replay/photo?ref='+encodeURIComponent(id),
   };
 }
@@ -605,7 +605,7 @@ async function saveReplayTurn(landing: Landing, flightKey: string, key: string, 
     output=await generateMoment({...input,avoidRepeat:last});
   }
   const scene=output.scene || (pictureRequested ? turns.findLast(turn=>turn.station===landing.station.id && turn.scene)?.scene : undefined);
-  const place=[landing.station.name,landing.station.country].filter(Boolean).join('・');
+  const place=replayPlaceName(landing.station.name,landing.station.country,landing.station.timezone);
   return writeReplayLog({flight:flightKey,place,key,created:Date.now(),proactive:update,message:update?'':text,
     reply:output.text,wantsPicture:pictureRequested,scene,
     note:current ? {kind:'current'} : previous ? {kind:'previous',arrived:previous.arrived} : {kind:'none'},

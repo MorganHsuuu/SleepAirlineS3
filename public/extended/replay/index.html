@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/extended/replay/replay.css">
   <script src="/extended/replay/replay.js" defer></script>
 </head>
-<body class="replay" data-theme="day">
+<body class="replay" data-theme="night">
   <svg class="symbol-bank" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-plane" viewBox="0 0 24 24"><path d="M17 3c2-1 4-1 4 0 0 2-1 4-3 6l-2 2 1 7-2 2-3-6-4 3-1 3-2 1-1-5-4-1 1-2 3-1 4-4-6-3 2-2 7 1z"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
@@ -40,7 +40,7 @@
       <span class="mark"><svg class="icon" aria-hidden="true"><use href="#i-plane"/></svg></span>
       <span>Sleep Airline<small>V3 / EXTENDED</small></span>
     </a>
-    <button id="theme" type="button" class="glass circle" aria-label="切換夜航配色"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+    <button id="theme" type="button" class="glass circle" aria-label="切換日航配色"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></button>
   </header>
   <main class="journey">
     <section class="map-area" aria-labelledby="headline">
@@ -74,7 +74,7 @@
         <div class="chat-head-text">
           <h2 id="chat-title">P4 的平行自己</h2>
           <p id="chat-place">正在連接旅程…</p>
-          <time id="replay-local-time" hidden></time>
+          <div class="replay-local-details"><time id="replay-local-time" hidden></time><span id="replay-stay" hidden></span></div>
         </div>
         <button type="button" id="replay-share" class="glass circle" aria-label="主動分享" aria-pressed="true" title="主動分享" disabled><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg></button>
       </header>

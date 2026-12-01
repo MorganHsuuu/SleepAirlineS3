@@ -6,7 +6,7 @@ const taipei = 'Asia/Taipei';
 const formatDay = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,month:'numeric',day:'numeric'});
 const chat = {turns:[],draft:'',pending:'',retry:null,error:'',historyReady:false,historyLoading:false,historyError:''};
 const stops = [];
-const globe = window.ExtendedGlobe(id=>selectStop(stops.findIndex(stop=>stop.id===id),true));
+const globe = window.ExtendedGlobe(id=>selectStop(stops.findIndex(stop=>stop.id===id),true),{trail:true});
 const quietBeforeShare = 75_000;
 
 let current, selectedIndex=-1, aiReady=false, serverClockOffset=0, flightsLoading=false;
@@ -39,7 +39,7 @@ function timeString(at,timezone,includeDay=false) {
   } catch { return ''; }
 }
 
-const placeName = item => [item.name,item.country].filter(Boolean).join('・');
+const placeName = item => item.place || [item.name,item.country].filter(Boolean).join('・');
 const mappable = item => Number.isFinite(item.lat) && Number.isFinite(item.lon);
 
 function selectStop(index,focus=false) {
@@ -47,17 +47,18 @@ function selectStop(index,focus=false) {
   if (!stop) return;
   selectedIndex=index;
   $('trail-slider').value=String(index);
+  $('trail-slider').style.setProperty('--trail-progress',(stops.length>1?100*index/(stops.length-1):100)+'%');
   const arrival=timeString(stop.arrived,stop.timezone,true);
   $('trail-place').textContent=placeName(stop);
-  $('trail-time').textContent=arrival || formatDay.format(stop.arrived);
+  $('trail-time').textContent=(arrival || formatDay.format(stop.arrived))+' 降落';
   $('trail-slider').setAttribute('aria-valuetext',[placeName(stop),arrival||formatDay.format(stop.arrived)].join('，'));
   $('trail-photo').hidden=!stop.photo;
   $('trail-feedback').textContent='';
   const visible=stops.slice(0,index+1).map((item,i)=>{
     const previous=stops[i-1];
     return {
-      ...item,origin:previous?[previous.lon,previous.lat]:item.origin,
-      trailOpacity:i===index?1:.14+.68*((i+1)/(index+1))**1.7,
+      ...item,trailLabel:placeName(item),origin:previous?[previous.lon,previous.lat]:item.origin,
+      trailOpacity:i===index?1:.10+.45*((i+1)/(index+1))**1.85,
     };
   });
   globe.set(visible,stop.id);
@@ -113,12 +114,20 @@ function photoCard(url) {
 
 function updateReplayClock() {
   const clock=$('replay-local-time');
+  const stay=$('replay-stay');
   const now=Date.now()+serverClockOffset;
   const shown=timeString(now,current?.timezone,true);
   clock.hidden=!shown;
   if (shown) {
     clock.textContent='當地現在 '+shown;
     clock.dateTime=new Date(now).toISOString();
+  }
+  const arrived=current?.arrived;
+  stay.hidden=!Number.isFinite(arrived)||arrived>now;
+  if (!stay.hidden) {
+    const hours=Math.floor((now-arrived)/3_600_000), days=Math.floor(hours/24);
+    const span=hours?[days?days+' 天':'',hours%24?hours%24+' 小時':''].filter(Boolean).join(' '):'不到 1 小時';
+    stay.textContent='已停留 '+span;
   }
 }
 

@@ -1,4 +1,4 @@
-window.ExtendedGlobe = function (select) {
+window.ExtendedGlobe = function (select, {trail:journeyTrail=false}={}) {
   const canvas = document.querySelector('#earth');
   const world = canvas.parentElement;
   const ctx = canvas.getContext('2d');
@@ -7,7 +7,7 @@ window.ExtendedGlobe = function (select) {
   const projection = d3.geoOrthographic().clipAngle(90).precision(.55);
   const path = d3.geoPath(projection, ctx);
   const sphere = { type: 'Sphere' };
-  const grid = d3.geoGraticule().step([15, 15])();
+  const grid = d3.geoGraticule().step(journeyTrail?[30,30]:[15,15])();
   const home = [121.5654, 25.033];
   const start = [-93, -29];
   let rotation = start.slice();
@@ -68,9 +68,9 @@ window.ExtendedGlobe = function (select) {
     ctx.clearRect(0,0,width,height);
     const night = document.body.dataset.theme === 'night';
     // Subtle seed-fixed stars behind the sphere.
-    for (let i=0;i<112;i++) {
+    for (let i=0;i<(journeyTrail?52:112);i++) {
       const sx=(i*167+17)%Math.max(1,width), sy=(i*79+9)%Math.max(1,height);
-      ctx.fillStyle = night ? (i%9===0?'#f2dcffbf':'#d5c8fa48') : (i%9===0?'#ffffffea':'#fff9');
+      ctx.fillStyle = night ? (journeyTrail?'#b9c8ed41':i%9===0?'#f2dcffbf':'#d5c8fa48') : (i%9===0?'#ffffffea':'#fff9');
       ctx.fillRect(sx,sy,i%9===0?1.5:1,i%9===0?1.5:1);
     }
     ctx.save();
@@ -79,17 +79,21 @@ window.ExtendedGlobe = function (select) {
     ctx.restore();
 
     const light = ctx.createRadialGradient(x-r*.35,y-r*.39,r*.06,x,y,r*1.13);
-    light.addColorStop(0,night?'#565886':'#f2f4ff'); light.addColorStop(.62,night?'#323b63':'#c9dbfa'); light.addColorStop(1,night?'#1b2448':'#a9b7e0');
+    light.addColorStop(0,night?(journeyTrail?'#283750':'#565886'):'#f2f4ff');
+    light.addColorStop(.62,night?(journeyTrail?'#121e35':'#323b63'):'#c9dbfa');
+    light.addColorStop(1,night?(journeyTrail?'#0a1327':'#1b2448'):'#a9b7e0');
     shape(sphere,light);
     const terrain = ctx.createLinearGradient(x-r,y-r,x+r,y+r);
-    terrain.addColorStop(0,night?'#aaa1d0':'#fffaff');terrain.addColorStop(.52,night?'#777bab':'#f2eeff');terrain.addColorStop(1,night?'#515580':'#cbc9ef');
+    terrain.addColorStop(0,night?(journeyTrail?'#64718f':'#aaa1d0'):'#fffaff');
+    terrain.addColorStop(.52,night?(journeyTrail?'#485777':'#777bab'):'#f2eeff');
+    terrain.addColorStop(1,night?(journeyTrail?'#2c3855':'#515580'):'#cbc9ef');
     if (countries) shape(countries,terrain);
     if (features) {
       ctx.beginPath();
       for (const feature of features) path(feature);
       ctx.lineWidth=.65;ctx.strokeStyle=night?'#ddd0ff45':'#8276ac54';ctx.stroke();
     }
-    shape(grid,null,night?'#e6d9ff3d':'#756db03b',.64);
+    shape(grid,null,night?(journeyTrail?'#a2aec525':'#e6d9ff3d'):'#756db03b',.64);
 
     const shade=ctx.createLinearGradient(x-r,y-r,x+r*.9,y+r*.9);
     shade.addColorStop(0,night?'#ffe1ff29':'#ffffff8c');shade.addColorStop(.48,'#fff0');shade.addColorStop(.8,night?'#140c2840':'#eaa1bf18');shade.addColorStop(1,night?'#22183d80':'#65509443');
@@ -97,6 +101,8 @@ window.ExtendedGlobe = function (select) {
 
     const center=projection.invert([x,y]);
     const show = (coord) => center && d3.geoDistance(center,coord) < 1.54;
+    ctx.save();
+    if (journeyTrail) ctx.lineCap='round';
     for (const stop of stations) {
       const coord=[stop.lon,stop.lat];
       if (!stop.origin) continue;
@@ -104,10 +110,21 @@ window.ExtendedGlobe = function (select) {
       const trail=Number.isFinite(stop.trailOpacity);
       ctx.setLineDash(trail?[]:[3,5]);
       ctx.globalAlpha=trail?stop.trailOpacity:1;
-      shape({ type:'LineString', coordinates:[stop.origin,coord] },null,active?(night?'#ffcbb3':'#9f476b'):(night?'#ded0ff':'#5c479c'),active?(trail?2.4:1.4):(trail?1.7:.95));
+      const line={type:'LineString',coordinates:[stop.origin,coord]};
+      if (trail && active) {
+        const gradient=ctx.createLinearGradient(...projection(stop.origin),...projection(coord));
+        gradient.addColorStop(0,night?'#c9977966':'#b8777566');
+        gradient.addColorStop(.48,night?'#ffd2a4':'#ab625e');
+        gradient.addColorStop(1,night?'#ffe3c3':'#965957');
+        ctx.shadowColor=night?'#f8b88898':'#b7766c75';
+        ctx.shadowBlur=8;
+        shape(line,null,gradient,1.65);
+        ctx.shadowBlur=0;
+      } else {
+        shape(line,null,active?(night?'#ffcbb3':'#9f476b'):(night?'#b5c6ed':'#665896'),trail?1:active?1.4:.95);
+      }
     }
-    ctx.globalAlpha=1;
-    ctx.setLineDash([]);
+    ctx.restore();
     if (stations.some((stop) => stop.origin?.[0]===home[0] && stop.origin?.[1]===home[1]) && show(home)) {
       const point=projection(home);
       ctx.beginPath();ctx.arc(...point,3,0,Math.PI*2);ctx.fillStyle=night?'#f5e2ffd0':'#7562b5';ctx.fill();
@@ -191,11 +208,11 @@ window.ExtendedGlobe = function (select) {
           pins.append(button);elements.set(stop.id,button);
         }
         const node=elements.get(stop.id);
-        node.lastChild.textContent=stop.name;
+        node.lastChild.textContent=stop.trailLabel||stop.name;
         const trail=Number.isFinite(stop.trailOpacity);
         node.classList.toggle('trail-pin',trail);
         if (trail) node.style.setProperty('--trail-opacity',stop.trailOpacity);
-        node.setAttribute('aria-label',trail?'回看'+stop.name:stop.name+'，'+stop.member+'的近況');
+        node.setAttribute('aria-label',trail?'回看'+(stop.trailLabel||stop.name):stop.name+'，'+stop.member+'的近況');
       }
       const stop=data.find((s) => s.id===id);
       if (stop?.story) {
