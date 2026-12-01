@@ -503,7 +503,7 @@ router.post('/turn',async (req,res) => {
     const output=await generateMoment({
       station:landing.station,kind:action,channel:'you',history:[...earlier,...data.messages],source,
       currentLandingNote:clean(data.note,850)||undefined,previousLandingNote:previous,
-      replay:true,pictureRequested,
+      replay:true,pictureRequested,viewerTimezone:clean(req.body?.viewerTimezone,80)||undefined,
     });
     const reply={...author('ai',output.text),scene:output.scene,replyTo:source?.id,proactive:action==='update',pictureRequested};
     const entry={ key:entryKey,messages:source?[source,reply]:[reply] };

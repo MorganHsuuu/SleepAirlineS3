@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const api = '/api/extended/personal';
 const taipei = 'Asia/Taipei';
+const viewerTimezone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
 const formatDay = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,month:'numeric',day:'numeric'});
 const chat = {turns:[],draft:'',pending:'',retry:null,error:'',historyReady:false,historyLoading:false,historyError:''};
 const stops = [];
@@ -13,7 +14,7 @@ const regionNames = new Intl.DisplayNames('zh-TW',{type:'region'});
 const takeoffTime = 320, landingTime = 180;
 
 let current, selectedIndex=-1, aiReady=false, serverClockOffset=0, flightsLoading=false;
-let shareEnabled=true, shareTimer, sharePending, sharesSent=0, lastSent=0;
+let shareEnabled=true, shareTimer, sharePending, lastSent=0;
 let windowRequest=0, noteRequest=0, windowAnchor, windowStop, expandedStop, historyCursor, authenticated=false, researcher=false, sessionScope;
 let trailPosition=0, paintedIndex=-1, paintedInFlight=false, settleFrame;
 let playback;
@@ -538,7 +539,7 @@ async function loadReplayPicture(turn) {
 
 async function requestReplayTurn({message, key=crypto.randomUUID(), action='chat', pictureRequested=false}) {
   const station=current?.stationId, place=current && placeName(current);
-  const {messages}=await request('/turn',{action,key,station,text:message,pictureRequested});
+  const {messages}=await request('/turn',{action,key,station,text:message,pictureRequested,viewerTimezone});
   mergeMessages(messages,station,place);
   return chat.turns.find(turn=>turn.id===key+'-ai' && turn.canGeneratePicture && !turn.picture);
 }
@@ -565,29 +566,29 @@ async function sendReplayMessage(raw) {
   if (picture) void loadReplayPicture(picture);
 }
 
-const shareDelay = first => first ? 60_000+Math.random()*60_000 : 9*60_000+Math.random()*10*60_000;
-
-function scheduleShare(delay=shareDelay(sharesSent===0)) {
+function scheduleShare(delay=45_000+Math.random()*45_000) {
   clearTimeout(shareTimer);
   if (!shareEnabled || !aiReady || !chat.historyReady || document.hidden || !current?.timezone || !mappable(current)) return;
-  shareTimer=setTimeout(()=>void shareUpdate(),delay);
+  const latest=chat.turns.findLast(turn=>turn.proactive && turn.flight===current.stationId);
+  const now=Date.now()+serverClockOffset;
+  const remaining=latest?latest.created+9*60_000+Math.random()*7*60_000-now:0;
+  shareTimer=setTimeout(()=>void shareUpdate(),Math.max(delay,remaining));
 }
 
 async function shareUpdate() {
-  if (!shareEnabled || document.hidden || !current) return;
+  if (!shareEnabled || !aiReady || document.hidden || !current) return;
   if (sharePending || chat.pending || chat.draft.trim() || chat.turns.some(turn=>turn.pictureLoading) || Date.now()-lastSent<quietBeforeShare) {
     scheduleShare(quietBeforeShare);
     return;
   }
   sharePending=requestReplayTurn({action:'update',pictureRequested:!chat.turns.some(turn=>turn.proactive && turn.picture && turn.flight===current?.stationId)}).then(picture=>{
-    sharesSent++;
     renderChat();
     if (picture) void loadReplayPicture(picture);
   });
   try { await sharePending; }
   catch {
     // An update that fails to save can wait until the next interval.
-  } finally { sharePending=null;scheduleShare(shareDelay(false)); }
+  } finally { sharePending=null;scheduleShare(90_000); }
 }
 
 async function loadHistory(older=false) {
@@ -604,7 +605,6 @@ async function loadHistory(older=false) {
     }
     historyCursor=next;
     chat.historyReady=true;
-    if (chat.turns.some(turn=>turn.proactive)) sharesSent=Math.max(1,sharesSent);
     const latestUser=chat.turns.findLast(turn=>turn.role==='user');
     if (latestUser) lastSent=latestUser.created-serverClockOffset;
   } catch (error) { chat.historyError=error.message; }
@@ -621,13 +621,13 @@ async function loadFlights() {
   flightsLoading=true;
   try {
     const data=await request('/flights');
-    const first=!current;
+    const changed=current?.stationId!==data.items[0]?.stationId;
     aiReady=data.ai;
     setMapStops(data.items);
     current=data.items[0];
     serverClockOffset=data.serverTime-Date.now();
     renderChat();
-    if (first) scheduleShare();
+    if (changed) scheduleShare();
   } catch (error) { $('trail-feedback').textContent=error.message; }
   finally { flightsLoading=false; }
 }

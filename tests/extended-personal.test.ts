@@ -240,10 +240,10 @@ test('a Florida landing rejects Hong Kong as the current scene', async (t) => {
   assert.equal(replayLocationMismatch({text:'從美國佛州的窗邊看出去。'},station),false);
   assert.equal(replayLocationMismatch({text:'我在澳洲的墨爾本。'},station),true);
   const rejected=await generateMoment(args);
-  assert.match(rejected.text,/我現在在墨爾本・美國佛州/);
+  assert.match(rejected.text,/^墨爾本・美國佛州現在/);
   assert.equal(rejected.scene,undefined);
   reply={text:'我現在躺在床上，香港的夜晚正靜謐。',scene:{...scene,location:'窗邊'}};
-  assert.match((await generateMoment(args)).text,/我現在在墨爾本・美國佛州/);
+  assert.match((await generateMoment(args)).text,/^墨爾本・美國佛州現在/);
   reply={text:'我在窗邊喝茶。',scene:{...scene,location:'窗邊'}};
   assert.equal((await generateMoment(args)).scene?.location,'窗邊');
   assert.equal((await generateMoment({...args,source:{...source,text:'你現在在哪裡？'}})).text,'我現在在墨爾本・美國佛州。');
@@ -272,4 +272,35 @@ test('message photos request an unseen traveler POV and reject images that fail 
   accepted=true;
   assert.equal(await generatePicture(station,{scene}),photo);
   assert.equal(request.mock.callCount(),4);
+});
+
+test('travel updates anchor local life to destination and viewer clocks', async (t) => {
+  const now=Date.parse('2026-12-01T06:30:00Z');
+  t.mock.timers.enable({apis:['Date'],now});
+  const station: Station={
+    id:'florida-update',owner:'you',member:'平行的自己',name:'墨爾本',country:'美國',
+    timezone:'America/New_York',lat:28.08363,lon:-80.60811,arrived:now-86400_000,origin:[121.5,25],
+  };
+  const topics: string[]=[];
+  t.mock.method(OpenAI.prototype,'post',async (_path:string,opts:{body:{messages:Array<{content:string}>}})=>{
+    const payload=JSON.parse(opts.body.messages[1].content);
+    assert.equal(payload.localLife.localPeriod,'深夜');
+    assert.equal(payload.localLife.viewerPeriod,'下午');
+    topics.push(payload.localLife.topic);
+    return {choices:[{message:{content:JSON.stringify({
+      text:'我在桌邊吃幾片酸橙派，嘴裡還有一點青檸的香氣。',
+      scene:{activity:'meal',location:'房間桌邊',object:'酸橙派',action:'切開派',light:'桌燈'},
+    })}}]};
+  });
+  const args={station,kind:'update',channel:'you',replay:true,viewerTimezone:'Asia/Taipei'};
+  const first=await generateMoment({...args,history:[]});
+  assert.match(first.text,/^墨爾本・美國佛州現在 01:30，你那邊是 14:30。/);
+  assert.match(first.text,/酸橙派/);
+  const previous: Message={id:'earlier',kind:'ai',owner:'you',member:'平行的自己',channel:'you',station:station.id,text:first.text,created:now-600_000,proactive:true};
+  const next=await generateMoment({...args,history:[previous]});
+  assert.match(next.text,/^墨爾本・美國佛州現在 01:30。/);
+  assert.notEqual(topics[0],topics[1]);
+  const source: Message={...previous,id:'question',kind:'human',proactive:false,text:'你現在在做什麼？'};
+  const chat=await generateMoment({...args,kind:'chat',source,history:[previous]});
+  assert.match(chat.text,/^墨爾本・美國佛州現在 01:30。/);
 });
