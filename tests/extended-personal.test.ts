@@ -41,9 +41,14 @@ test('personal diary and archived journeys stay scoped to the signed-in traveler
     },
   };
   const unrelated={...past,id:'someone-else',properties:{...past.properties,'Passenger ID':text('PAX-NOTTHEOWNER')}};
-  t.mock.method(notion.databases,'query',async (args:{page_size:number;start_cursor?:string;filter?:{and:Array<{property:string;rich_text?:{equals?:string}}>}})=>{
-    if (args.page_size===1 && !args.filter?.and.some(term=>term.property==='Status')) {
-      const id=args.filter?.and.find(term=>term.property==='Passenger ID')?.rich_text?.equals;
+  t.mock.method(notion.databases,'query',async (args:{page_size:number;start_cursor?:string;filter?:{property?:string;and?:Array<{property:string;rich_text?:{equals?:string}}>}})=>{
+    if (args.filter?.property==='Passenger ID') {
+      return args.start_cursor ? {
+        results:[past,{...page,properties:{...page.properties,'Passenger ID':text(otherPassenger),'Name':text('另一位旅客')}}],next_cursor:null,
+      } : {results:[page,{...page,properties:{...page.properties,'Name':text('舊姓名')}}],next_cursor:'roster-next'};
+    }
+    if (args.page_size===1 && !args.filter?.and?.some(term=>term.property==='Status')) {
+      const id=args.filter?.and?.find(term=>term.property==='Passenger ID')?.rich_text?.equals;
       if (id===otherPassenger) return {results:[{...page,properties:{...page.properties,'Passenger ID':text(otherPassenger),'Name':text('另一位旅客')}}],next_cursor:null};
       if (id!==passengerId) return {results:[],next_cursor:null};
     }
@@ -91,10 +96,12 @@ test('personal diary and archived journeys stay scoped to the signed-in traveler
   assert.equal((await call('/state')).status,401);
   assert.equal((await call('/flights')).status,401);
   assert.equal((await call('/history')).status,401);
+  assert.equal((await call('/researcher/passengers')).status,401);
   assert.equal((await call('/session',{passenger:passengerId,name:'不同的名字'})).status,401);
   const login=await call('/session',{passenger:passengerId,name});
   assert.equal(login.status,200);
   cookie=login.headers.get('set-cookie')!.split(';')[0];
+  assert.equal((await call('/researcher/passengers')).status,401);
   type ResponseState = {station:{id:string;timezone:string};note:string;messages:Array<{text:string;kind:string}>};
   const start=await (await call('/state')).json() as ResponseState;
   assert.equal(start.station.timezone,'Asia/Makassar');
@@ -131,6 +138,10 @@ test('personal diary and archived journeys stay scoped to the signed-in traveler
   assert.equal(researchLogin.status,200);
   cookie=researchLogin.headers.get('set-cookie')!.split(';')[0];
   assert.equal((await call('/flights')).status,401);
+  const list=await (await call('/researcher/passengers')).json() as {passengers:Array<{id:string;name:string}>};
+  assert.equal(list.passengers.length,2);
+  assert.deepEqual(list.passengers.find(row=>row.id===passengerId),{id:passengerId,name});
+  assert.deepEqual(list.passengers.find(row=>row.id===otherPassenger),{id:otherPassenger,name:'另一位旅客'});
   const selection=await call('/researcher/select',{passenger:passengerId});
   assert.equal(selection.status,200);
   cookie=selection.headers.get('set-cookie')!.split(';')[0];

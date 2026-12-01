@@ -305,6 +305,32 @@ router.post('/researcher/session',(req,res) => {
   setSession(res,{passengerId:'',alias:'',researcher:researcherStamp()});
   return res.json({ok:true});
 });
+router.get('/researcher/passengers',async (req,res) => {
+  if (!readSession(req)?.researcher) return res.status(401).json({error:'請先登入研發者入口。'});
+  try {
+    const names=new Map<string,string>();
+    let cursor: string|undefined;
+    do {
+      const page=await getNotionClient().databases.query({
+        database_id:process.env.NOTION_DASHBOARD_DB_ID!,
+        filter:{property:'Passenger ID',rich_text:{is_not_empty:true}},
+        sorts:[{timestamp:'last_edited_time',direction:'descending'}],
+        page_size:100,start_cursor:cursor,
+      });
+      for (const row of page.results) {
+        if (!('properties' in row)) continue;
+        const props=row.properties as Props;
+        const id=plain(props['Passenger ID']?.rich_text).trim().toUpperCase();
+        if (!validId(id) || names.get(id)) continue;
+        names.set(id,clean(plain(props.Name?.rich_text),80));
+      }
+      cursor=page.next_cursor||undefined;
+    } while (cursor);
+    const passengers=[...names].map(([id,name])=>({id,name}));
+    passengers.sort((a,b)=>(a.name||a.id).localeCompare(b.name||b.id,'zh-TW')||a.id.localeCompare(b.id));
+    return res.json({passengers});
+  } catch { return res.status(502).json({error:'暫時讀不到乘客名單。'}); }
+});
 router.post('/researcher/select',async (req,res) => {
   const researcher=readSession(req)?.researcher;
   if (!researcher) return res.status(401).json({error:'請先登入研發者入口。'});

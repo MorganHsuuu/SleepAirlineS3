@@ -115,3 +115,5 @@
 
 .replay #researcher-open{margin:12px 0 0 7px}
 .replay #researcher-switch{font-size:12px;white-space:nowrap}
+.replay #researcher-passenger{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid var(--edge);border-radius:12px;background:var(--field);color:var(--ink);font:inherit}
+.replay #researcher-retry{margin-top:8px}

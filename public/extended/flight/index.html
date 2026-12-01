@@ -144,10 +144,11 @@
       <label>研發者密碼<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
       <button type="submit" class="primary pill">登入</button>
     </form>
-    <form id="researcher-select" hidden>
-      <label>乘客編號<input name="passenger" required maxlength="48" placeholder="PAX-…" autocapitalize="characters"></label>
-      <button type="submit" class="primary pill">查看旅程</button>
-    </form>
+    <div id="researcher-select" hidden>
+      <label for="researcher-passenger">選擇乘客</label>
+      <select id="researcher-passenger" disabled><option value="">載入乘客名單…</option></select>
+      <button type="button" id="researcher-retry" class="glass pill quick" hidden>重試</button>
+    </div>
     <p class="feedback" id="researcher-feedback" role="status"></p>
   </dialog>
   <dialog id="note" class="glass dialog">

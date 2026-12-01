@@ -678,35 +678,76 @@ async function connect() {
   await loadHistory();
 }
 
+async function loadResearcherPassengers() {
+  const select=$('researcher-passenger'), feedback=$('researcher-feedback');
+  const placeholder=el('option','','載入乘客名單…');
+  placeholder.value='';
+  select.disabled=true;
+  select.replaceChildren(placeholder);
+  $('researcher-retry').hidden=true;
+  feedback.textContent='';
+  try {
+    const {passengers}=await request('/researcher/passengers');
+    placeholder.textContent=passengers.length?'選擇姓名…':'目前沒有乘客';
+    const nameCounts=new Map();
+    for (const {name} of passengers) nameCounts.set(name,(nameCounts.get(name)||0)+1);
+    for (const {id,name} of passengers) {
+      const label=name ? (nameCounts.get(name)>1?name+' · '+id:name) : id;
+      const option=el('option','',label);
+      option.value=id;
+      select.append(option);
+    }
+    select.disabled=!passengers.length;
+    if ($('researcher').open && passengers.length && document.activeElement===$('researcher').querySelector('.close')) select.focus();
+  } catch (error) {
+    feedback.textContent=error.message;
+    placeholder.textContent='名單載入失敗';
+    $('researcher-retry').hidden=false;
+  }
+}
+
 function openResearcher() {
   $('researcher-feedback').textContent='';
   $('researcher-login').hidden=researcher;
   $('researcher-select').hidden=!researcher;
   if ($('login').open) $('login').close();
   $('researcher').showModal();
+  if (researcher) void loadResearcherPassengers();
 }
 $('researcher-open').onclick=openResearcher;
 $('researcher-switch').onclick=openResearcher;
-for (const [id,path] of [['researcher-login','session'],['researcher-select','select']]) {
-  $(id).onsubmit=async event=>{
-    event.preventDefault();
-    const form=event.currentTarget, submit=event.submitter, feedback=$('researcher-feedback');
-    submit.disabled=true;
-    feedback.textContent='';
-    try {
-      await request('/researcher/'+path,Object.fromEntries(new FormData(form)));
-      form.reset();
-      if (path==='select') { location.reload();return; }
-      researcher=true;
-      $('researcher-login').hidden=true;
-      $('researcher-select').hidden=false;
-      $('researcher-switch').hidden=false;
-      $('researcher-select').querySelector('input').focus();
-      $('account').lastElementChild.textContent='登出';
-    } catch (error) { feedback.textContent=error.message; }
-    finally { submit.disabled=false; }
-  };
-}
+$('researcher-retry').onclick=loadResearcherPassengers;
+$('researcher-login').onsubmit=async event=>{
+  event.preventDefault();
+  const form=event.currentTarget, submit=event.submitter, feedback=$('researcher-feedback');
+  submit.disabled=true;
+  feedback.textContent='';
+  try {
+    await request('/researcher/session',Object.fromEntries(new FormData(form)));
+    form.reset();
+    researcher=true;
+    $('researcher-login').hidden=true;
+    $('researcher-select').hidden=false;
+    $('researcher-switch').hidden=false;
+    $('account').lastElementChild.textContent='登出';
+    await loadResearcherPassengers();
+  } catch (error) { feedback.textContent=error.message; }
+  finally { submit.disabled=false; }
+};
+$('researcher-passenger').onchange=async event=>{
+  const select=event.currentTarget, feedback=$('researcher-feedback');
+  if (!select.value) return;
+  select.disabled=true;
+  feedback.textContent='正在載入旅程…';
+  try {
+    await request('/researcher/select',{passenger:select.value});
+    location.reload();
+  } catch (error) {
+    select.value='';
+    select.disabled=false;
+    feedback.textContent=error.message;
+  }
+};
 
 $('account').onclick=async ()=>{
   if (!authenticated && !researcher) { $('login').showModal();return; }
@@ -799,7 +840,7 @@ void request('/status').then(result=>{
   if (result.authenticated) return connect();
   if (researcher) {
     $('account').lastElementChild.textContent='登出';
-    $('trail-place').textContent='輸入乘客編號查看旅程';
+    $('trail-place').textContent='選擇乘客查看旅程';
     openResearcher();
     return;
   }
