@@ -13,6 +13,7 @@ const regionNames = new Intl.DisplayNames('zh-TW',{type:'region'});
 let current, selectedIndex=-1, aiReady=false, serverClockOffset=0, flightsLoading=false;
 let shareEnabled=true, shareTimer, sharePending, sharesSent=0, lastSent=0;
 let windowRequest=0;
+let trailPosition=0, paintedIndex=-1, paintedInFlight=false, settleFrame;
 
 function el(tag,className,text) {
   const node=document.createElement(tag);
@@ -44,27 +45,88 @@ function timeString(at,timezone,includeDay=false) {
 const placeName = item => item.place || [item.name,item.country].filter(Boolean).join('・');
 const mappable = item => Number.isFinite(item.lat) && Number.isFinite(item.lon);
 
-function selectStop(index,focus=false) {
-  const stop=stops[index];
-  if (!stop) return;
-  selectedIndex=index;
-  $('trail-slider').value=String(index);
-  $('trail-slider').style.setProperty('--trail-progress',(stops.length>1?100*index/(stops.length-1):100)+'%');
-  const arrival=timeString(stop.arrived,stop.timezone,true);
-  $('trail-place').textContent=placeName(stop);
-  $('trail-time').textContent=(arrival || formatDay.format(stop.arrived))+' 降落';
-  $('trail-slider').setAttribute('aria-valuetext',[placeName(stop),arrival||formatDay.format(stop.arrived)].join('，'));
-  $('trail-photo').hidden=!stop.photo;
-  $('trail-feedback').textContent='';
+function paintTrail(index,inFlight) {
+  if (paintedIndex===index && paintedInFlight===inFlight) return;
+  paintedIndex=index;
+  paintedInFlight=inFlight;
   const visible=stops.slice(0,index+1).map((item,i)=>{
     const previous=stops[i-1];
     return {
       ...item,trailLabel:placeName(item),origin:previous?[previous.lon,previous.lat]:item.origin,
-      trailOpacity:i===index?1:.10+.45*((i+1)/(index+1))**1.85,
+      trailOpacity:i===index&&!inFlight?1:.10+.45*((i+1)/(index+1))**1.85,
     };
   });
-  globe.set(visible,stop.id);
-  if (focus) globe.focus(stop);
+  globe.set(visible,inFlight?undefined:stops[index].id);
+}
+
+function positionSlider(position) {
+  trailPosition=position;
+  const fraction=position/Math.max(1,stops.length-1);
+  $('trail-slider').value=String(position);
+  $('trail-scrubber').style.setProperty('--trail-position',fraction);
+  $('trail-scrubber').style.setProperty('--trail-progress',fraction*100+'%');
+}
+
+function selectStop(index,focus=false,immediate=false) {
+  const stop=stops[index];
+  if (!stop) return;
+  cancelAnimationFrame(settleFrame);
+  selectedIndex=index;
+  positionSlider(index);
+  const arrival=timeString(stop.arrived,stop.timezone,true) || formatDay.format(stop.arrived);
+  $('journey-timeline').removeAttribute('data-flight');
+  $('trail-place').textContent=placeName(stop);
+  $('trail-place').title=placeName(stop);
+  $('trail-time').textContent=arrival+' 降落';
+  $('trail-slider').setAttribute('aria-valuetext',[placeName(stop),arrival+' 降落'].join('，'));
+  $('trail-photo').hidden=!stop.photo;
+  $('trail-feedback').textContent='';
+  globe.endFlight();
+  paintTrail(index,false);
+  if (focus) globe.focus(stop,immediate);
+}
+
+function previewFlight(position) {
+  const index=Math.floor(position), progress=position-index;
+  if (!progress || !stops[index+1]) {
+    selectStop(index,true,true);
+    return;
+  }
+  const from=stops[index], to=stops[index+1];
+  if (paintedIndex!==index || !paintedInFlight) {
+    const route=from.name===to.name?[placeName(from),placeName(to)]:[from.name,to.name];
+    $('journey-timeline').setAttribute('data-flight','');
+    $('trail-place').textContent=route.join(' → ');
+    $('trail-place').title=[placeName(from),placeName(to)].join(' → ');
+    $('trail-time').textContent='飛行中';
+    $('trail-slider').setAttribute('aria-valuetext',route.join('飛往')+'，飛行中');
+    $('trail-photo').hidden=true;
+    $('trail-feedback').textContent='';
+  }
+  selectedIndex=index;
+  positionSlider(position);
+  paintTrail(index,true);
+  globe.fly(from,to,progress);
+}
+
+function landAt(index) {
+  cancelAnimationFrame(settleFrame);
+  const start=trailPosition, distance=Math.abs(index-start);
+  if (!distance || distance>1 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    selectStop(index,true);
+    return;
+  }
+  const began=performance.now(), duration=165+200*distance;
+  function settle(now) {
+    const progress=Math.min(1,(now-began)/duration);
+    if (progress===1) {
+      selectStop(index,true,true);
+      return;
+    }
+    previewFlight(start+(index-start)*(1-(1-progress)**2));
+    settleFrame=requestAnimationFrame(settle);
+  }
+  settleFrame=requestAnimationFrame(settle);
 }
 
 function setMapStops(items) {
@@ -73,14 +135,32 @@ function setMapStops(items) {
   const mapped=items.filter(mappable).sort((a,b)=>a.arrived-b.arrived);
   const changed=mapped.length!==stops.length || mapped.some((item,i)=>item.id!==stops[i]?.id);
   stops.splice(0,stops.length,...mapped);
+  const slider=$('trail-slider');
+  slider.max=String(Math.max(0,stops.length-1));
+  slider.disabled=stops.length<2;
+  $('trail-thumb').hidden=!stops.length;
+  $('trail-latest').disabled=!stops.length;
   if (!stops.length) {
+    cancelAnimationFrame(settleFrame);
+    paintedIndex=selectedIndex=-1;
+    globe.endFlight();
+    globe.set([]);
+    $('journey-timeline').removeAttribute('data-flight');
     $('trail-place').textContent='目前沒有航跡';
+    $('trail-time').textContent='';
+    $('trail-photo').hidden=true;
+    $('trail-start').textContent=$('trail-end').textContent='';
+    $('trail-ticks').replaceChildren();
     return;
   }
-  const slider=$('trail-slider');
-  slider.max=String(stops.length-1);
-  slider.disabled=stops.length<2;
-  $('trail-latest').disabled=false;
+  if (changed) {
+    paintedIndex=-1;
+    $('trail-ticks').replaceChildren(...stops.map((_,index)=>{
+      const tick=el('span','trail-tick');
+      tick.style.left=100*index/Math.max(1,stops.length-1)+'%';
+      return tick;
+    }));
+  }
   $('trail-start').textContent=formatDay.format(stops[0].arrived);
   $('trail-end').textContent=formatDay.format(stops.at(-1).arrived);
   const selected=stops.findIndex(item=>item.id===old);
@@ -375,8 +455,25 @@ async function loadFlights() {
   finally { flightsLoading=false; }
 }
 
-$('trail-slider').oninput=event=>selectStop(Number(event.target.value));
-$('trail-slider').onchange=event=>selectStop(Number(event.target.value),true);
+$('trail-slider').oninput=event=>{
+  cancelAnimationFrame(settleFrame);
+  previewFlight(Number(event.target.value));
+};
+$('trail-slider').onchange=event=>landAt(Math.round(Number(event.target.value)));
+$('trail-slider').onkeydown=event=>{
+  let index=Math.round(trailPosition);
+  switch (event.key) {
+    case 'ArrowLeft': case 'ArrowDown': index--;break;
+    case 'ArrowRight': case 'ArrowUp': index++;break;
+    case 'PageDown': index-=5;break;
+    case 'PageUp': index+=5;break;
+    case 'Home': index=0;break;
+    case 'End': index=stops.length-1;break;
+    default: return;
+  }
+  event.preventDefault();
+  landAt(Math.max(0,Math.min(stops.length-1,index)));
+};
 $('trail-latest').onclick=()=>selectStop(stops.length-1,true);
 $('trail-photo').onclick=()=>openStopWindow(stops[selectedIndex]?.id);
 $('country-window-close').onclick=()=>$('country-window').close();

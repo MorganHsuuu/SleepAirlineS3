@@ -4,6 +4,7 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}
   const ctx = canvas.getContext('2d');
   const pins = document.querySelector('#pins');
   const note = document.querySelector('#map-note');
+  const aircraft = journeyTrail && document.querySelector('#route-aircraft');
   const projection = d3.geoOrthographic().clipAngle(90).precision(.55);
   const path = d3.geoPath(projection, ctx);
   const sphere = { type: 'Sphere' };
@@ -11,7 +12,7 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}
   const home = [121.5654, 25.033];
   const start = [-93, -29];
   let rotation = start.slice();
-  let countries, features, selected, drag, frame, animation;
+  let countries, features, selected, drag, frame, animation, flight;
   let stations = [], elements = new Map(), zoom = 1;
   let width = 1, height = 1, ratio = 1;
   let edgeFade = '';
@@ -58,6 +59,34 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}
     edgeFade = key;
     world.style.setProperty('--earth-fade-top', top + 'px');
     world.style.setProperty('--earth-fade-bottom', bottom + 'px');
+  }
+  function drawFlight(show, night) {
+    if (!aircraft) return;
+    if (!flight) {
+      aircraft.hidden = true;
+      return;
+    }
+    const {origin,destination,interpolate,progress}=flight;
+    const position=interpolate(progress);
+    ctx.save();
+    ctx.lineCap='round';
+    ctx.setLineDash([2,5]);
+    shape({type:'LineString',coordinates:[position,destination]},null,night?'#f2d9bb91':'#89627694',1.1);
+    ctx.setLineDash([]);
+    ctx.shadowColor=night?'#ffbd8ebf':'#b9847b8c';
+    ctx.shadowBlur=11;
+    shape({type:'LineString',coordinates:[origin,position]},null,night?'#ffe2bd':'#a36462',2);
+    ctx.restore();
+
+    const [px,py]=projection(position);
+    aircraft.hidden=!show(position) || px<0 || px>width || py<0 || py>height;
+    if (aircraft.hidden) return;
+    const behind=projection(interpolate(Math.max(0,progress-.004)));
+    const ahead=projection(interpolate(Math.min(1,progress+.004)));
+    const heading=Math.atan2(ahead[1]-behind[1],ahead[0]-behind[0]);
+    aircraft.style.left=px+'px';
+    aircraft.style.top=py+'px';
+    aircraft.style.transform='translate(-50%,-50%) rotate('+heading+'rad)';
   }
   function draw() {
     const x = width / 2, y = height / 2 + 1;
@@ -125,6 +154,7 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}
       }
     }
     ctx.restore();
+    drawFlight(show,night);
     if (stations.some((stop) => stop.origin?.[0]===home[0] && stop.origin?.[1]===home[1]) && show(home)) {
       const point=projection(home);
       ctx.beginPath();ctx.arc(...point,3,0,Math.PI*2);ctx.fillStyle=night?'#f5e2ffd0':'#7562b5';ctx.fill();
@@ -190,10 +220,10 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}
   for (const name of ['pointercancel','lostpointercapture']) {
     canvas.addEventListener(name,(event) => { if (drag?.id===event.pointerId) drag=null; });
   }
-  function focus(point) {
+  function focus(point,immediate=false) {
     cancelAnimationFrame(animation);
     const nearLon=rotation[0]+((((point[0]-rotation[0]+180)%360)+360)%360-180);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (immediate || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       rotation=[nearLon,point[1]];request();return;
     }
     const [a,b]=rotation, now=performance.now();
@@ -203,6 +233,9 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}
       if (f<1) animation=requestAnimationFrame(next);
     }
     animation=requestAnimationFrame(next);
+  }
+  function focusLocation({lon,lat},immediate) {
+    focus([-lon,-Math.max(-67,Math.min(67,lat))],immediate);
   }
   document.querySelectorAll('[data-globe]').forEach((button) => button.addEventListener('click',() => {
     const action=button.dataset.globe;
@@ -243,6 +276,22 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry}={}
       }
       request();
     },
-    focus(stop) { focus([-stop.lon,-Math.max(-67,Math.min(67,stop.lat))]); }
+    focus: focusLocation,
+    fly(from,to,progress) {
+      if (flight?.from!==from || flight?.to!==to) {
+        const origin=[from.lon,from.lat],destination=[to.lon,to.lat];
+        flight={from,to,origin,destination,interpolate:d3.geoInterpolate(origin,destination)};
+      }
+      flight.progress=progress;
+      // Lead the plane at takeoff and lag it at arrival so it travels across the visible globe.
+      const lead=(.5-progress)*.85*Math.sqrt(Math.sin(Math.PI*progress));
+      const center=flight.interpolate(progress+lead);
+      focusLocation({lon:center[0],lat:center[1]},true);
+    },
+    endFlight() {
+      if (!flight) return;
+      flight=null;
+      request();
+    },
   };
 };
