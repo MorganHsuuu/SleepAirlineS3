@@ -5,7 +5,7 @@ import express from 'express';
 import OpenAI from 'openai';
 import routes from '../src/lib/extended/personal';
 import { getNotionClient } from '../src/lib/notion/client';
-import { generateMoment, replayLocationMismatch } from '../src/lib/extended/prompts';
+import { generateMoment, generatePicture, replayLocationMismatch } from '../src/lib/extended/prompts';
 import type { Message, Station } from '../src/lib/extended/model';
 
 test('personal diary and archived journeys stay scoped to the signed-in traveler', async (t) => {
@@ -237,4 +237,28 @@ test('a Florida landing rejects Hong Kong as the current scene', async (t) => {
   assert.equal((await generateMoment(args)).scene?.location,'窗邊');
   assert.equal((await generateMoment({...args,source:{...source,text:'你現在在哪裡？'}})).text,'我現在在墨爾本・美國佛州。');
   assert.equal(model.mock.callCount(),3);
+});
+
+test('message photos request an unseen traveler POV and reject images that fail review', async (t) => {
+  const station: Station={
+    id:'test',owner:'you',member:'平行的自己',name:'京都',country:'日本',timezone:'Asia/Tokyo',
+    lat:35,lon:135,arrived:Date.now(),origin:[121.5,25],
+  };
+  const scene={activity:'coffee' as const,location:'窗邊',object:'茶杯',action:'坐在窗邊喝茶',light:'午後光',emotion:'平靜',next:''};
+  const photo=Buffer.from('mock image').toString('base64');
+  let accepted=false;
+  const request=t.mock.method(OpenAI.prototype,'post',async (path:string,opts:{body:{prompt?:string;messages?:unknown[]}})=>{
+    if (path==='/images/generations') {
+      assert.match(opts.body.prompt!,/first-person POV/);
+      assert.match(opts.body.prompt!,/Exclude the traveler and all other people/);
+      return {data:[{b64_json:photo}]};
+    }
+    assert.equal(path,'/chat/completions');
+    assert.match(JSON.stringify(opts.body.messages),new RegExp('data:image/jpeg;base64,'+photo));
+    return {choices:[{message:{content:JSON.stringify({accepted})}}]};
+  });
+  await assert.rejects(generatePicture(station,{scene}),/did not pass/);
+  accepted=true;
+  assert.equal(await generatePicture(station,{scene}),photo);
+  assert.equal(request.mock.callCount(),4);
 });
