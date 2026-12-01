@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#e8eef9">
+  <meta name="theme-color" content="#0b1821">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="same-origin">
   <title>我的旅程｜Sleep Airline V3 Extended</title>
-  <link rel="icon" href="/brand-logo.svg">
+  <link rel="icon" href="/images/favicon-32.png">
   <link rel="stylesheet" href="/extended/extended.css">
   <script src="/vendor/d3.min.js" defer></script>
   <script src="/extended/globe.js" defer></script>
@@ -16,7 +16,6 @@
 </head>
 <body class="replay" data-theme="night">
   <svg class="symbol-bank" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="i-plane" viewBox="0 0 24 24"><path d="M17 3c2-1 4-1 4 0 0 2-1 4-3 6l-2 2 1 7-2 2-3-6-4 3-1 3-2 1-1-5-4-1 1-2 3-1 4-4-6-3 2-2 7 1z"/></symbol>
     <symbol id="i-flight-aircraft" viewBox="0 0 48 48">
       <path fill="currentColor" d="M44 24c0-1.9-4.4-3.4-9.5-3.4h-4.9L19 7h-3.9l5.8 13.9-10.3 1L7 16.5H4l2.2 7.5L4 31.5h3l3.6-5.4 10.3 1L15.1 41H19l10.6-13.6h4.9c5.1 0 9.5-1.5 9.5-3.4Z"/>
     </symbol>
@@ -42,7 +41,7 @@
   </svg>
   <header class="topbar">
     <a class="brand" href="/extend">
-      <span class="mark"><svg class="icon" aria-hidden="true"><use href="#i-plane"/></svg></span>
+      <img class="brand-icon" src="/media/icon-192.png" width="42" height="42" alt="">
       <span>Sleep Airline<small>V3 / EXTENDED</small></span>
     </a>
     <div class="top-actions">
@@ -60,6 +59,22 @@
           <div id="pins" class="pins"></div>
           <span id="route-aircraft" class="route-aircraft" aria-hidden="true" hidden><svg class="aircraft-icon"><use href="#i-flight-aircraft"/></svg></span>
           <button type="button" id="map-note" class="glass map-note" hidden></button>
+          <section id="country-window" class="country-window" hidden aria-labelledby="country-window-title">
+            <div class="window-card">
+              <button type="button" class="glass circle window-close" id="country-window-close" aria-label="關閉舷窗"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+              <div class="window-rim">
+                <div class="window-pane">
+                  <div class="window-view" id="country-window-view"></div>
+                  <p id="country-window-status" role="status"></p>
+                </div>
+              </div>
+              <div class="window-caption">
+                <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
+                <div><h2 id="country-window-title"></h2><p id="country-window-date"></p></div>
+                <button id="window-note" class="glass pill quick" type="button" hidden>查看筆記</button>
+              </div>
+            </div>
+          </section>
         </div>
         <div class="map-controls" aria-label="地球控制">
           <button type="button" class="glass circle" data-globe="in" aria-label="放大" title="放大"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
@@ -115,22 +130,6 @@
       </div>
     </section>
   </main>
-  <dialog id="country-window" class="country-window" aria-labelledby="country-window-title">
-    <div class="window-card">
-      <button type="button" class="glass circle window-close" id="country-window-close" aria-label="關閉舷窗"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-      <div class="window-rim">
-        <div class="window-pane">
-          <div class="window-view" id="country-window-view"></div>
-          <p id="country-window-status" role="status"></p>
-        </div>
-      </div>
-      <div class="window-caption">
-        <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
-        <div><h2 id="country-window-title"></h2><p id="country-window-date"></p></div>
-        <button id="window-note" class="glass pill quick" type="button" hidden>查看筆記</button>
-      </div>
-    </div>
-  </dialog>
   <dialog id="login" class="glass dialog">
     <form id="login-form">
       <button type="button" class="circle close" data-close="login" aria-label="關閉"><svg class="icon"><use href="#i-close"/></svg></button>

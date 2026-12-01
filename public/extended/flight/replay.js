@@ -6,14 +6,14 @@ const taipei = 'Asia/Taipei';
 const formatDay = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,month:'numeric',day:'numeric'});
 const chat = {turns:[],draft:'',pending:'',retry:null,error:'',historyReady:false,historyLoading:false,historyError:''};
 const stops = [];
-const globe = window.ExtendedGlobe(openStopWindow,{trail:true,onCountry:openCountryWindow,onDrag:pausePlayback,onStory:openStory});
+const globe = window.ExtendedGlobe(openStopWindow,{trail:true,onCountry:openCountryWindow,onDrag:pausePlayback,onStory:openStory,onDraw:placeWindow,bluePalette:true});
 const quietBeforeShare = 75_000;
 const regionNames = new Intl.DisplayNames('zh-TW',{type:'region'});
 const takeoffTime = 320, landingTime = 180;
 
 let current, selectedIndex=-1, aiReady=false, serverClockOffset=0, flightsLoading=false;
 let shareEnabled=true, shareTimer, sharePending, sharesSent=0, lastSent=0;
-let windowRequest=0, noteRequest=0, windowStop, historyCursor, authenticated=false, researcher=false, sessionScope;
+let windowRequest=0, noteRequest=0, windowAnchor, windowStop, historyCursor, authenticated=false, researcher=false, sessionScope;
 let trailPosition=0, paintedIndex=-1, paintedInFlight=false, settleFrame;
 let playback;
 
@@ -196,6 +196,7 @@ function togglePlayback() {
     return;
   }
   if (!playback) {
+    closeWindow();
     selectStop(0,true,true);
     let duration=0;
     const legs=stops.slice(1).map((to,index)=>{
@@ -263,7 +264,7 @@ function openStopWindow(id) {
   stopPlayback();
   selectStop(index,true);
   const stop=stops[index];
-  showWindow(placeName(stop),stop.photo?[stop]:[]);
+  showWindow(placeName(stop),stop.photo?[stop]:[],[stop.lon,stop.lat]);
 }
 
 function openCountryWindow(feature,clicked) {
@@ -276,39 +277,74 @@ function openCountryWindow(feature,clicked) {
     .map(stop=>({stop,distance:d3.geoDistance(clicked,[stop.lon,stop.lat])}))
     .sort((a,b)=>a.distance-b.distance||b.stop.arrived-a.stop.arrived)
     .map(({stop})=>stop);
-  showWindow(name,candidates);
+  showWindow(name,candidates,clicked);
 }
 
-function showWindow(title,candidates) {
-  const dialog=$('country-window'), view=$('country-window-view');
+function placeWindow(project,width,height) {
+  if (!windowAnchor) return;
+  const panel=$('country-window');
+  const point=project(windowAnchor);
+  if (!point || point[0]<0 || point[0]>width || point[1]<0 || point[1]>height) {
+    panel.removeAttribute('data-positioned');
+    return;
+  }
+  const [x,y]=point;
+  const w=panel.offsetWidth,h=panel.offsetHeight;
+  const right=x+w+22<=width || x<w+22;
+  const left=Math.max(6,Math.min(right?x+16:x-w-16,width-w-6));
+  const top=Math.max(6,Math.min(y-h/2,height-h-6));
+  panel.style.transform='translate('+left+'px,'+top+'px)';
+  const edgeX=right?left:left+w, edgeY=Math.max(top+14,Math.min(y,top+h-14));
+  const dx=x-edgeX,dy=y-edgeY;
+  panel.style.setProperty('--tether-length',Math.hypot(dx,dy)+'px');
+  panel.style.setProperty('--tether-position','translate('+(edgeX-left)+'px,'+(edgeY-top)+'px) rotate('+Math.atan2(dy,dx)+'rad)');
+  panel.setAttribute('data-positioned','');
+}
+
+function closeWindow() {
+  windowAnchor=windowStop=undefined;
+  windowRequest++;
+  const panel=$('country-window');
+  panel.hidden=true;
+  panel.removeAttribute('data-positioned');
+  $('country-window-view').replaceChildren();
+}
+
+function showWindow(title,candidates,anchor) {
+  const panel=$('country-window'), view=$('country-window-view');
   const caption=$('country-window-title'), date=$('country-window-date'), status=$('country-window-status');
   const request=++windowRequest;
+  windowAnchor=anchor;
+  panel.removeAttribute('data-positioned');
   windowStop=candidates[0];
   $('window-note').hidden=!windowStop;
   caption.textContent=title;
   date.textContent='';
-  status.textContent=candidates.length?'正在打開窗景…':'這段旅程還沒有收藏這裡的降落照片。';
+  status.textContent=candidates.length?'正在打開窗景…':'這裡還沒有降落照片。';
   view.replaceChildren();
-  if (!dialog.open) dialog.showModal();
+  panel.hidden=false;
+  globe.repaint();
 
   function showCandidate(index) {
-    if (request!==windowRequest || !dialog.open) return;
+    if (request!==windowRequest || panel.hidden) return;
     const stop=candidates[index];
     if (!stop) {
-      status.textContent='這段旅程沒有可開啟的降落照片。';
+      status.textContent='這裡沒有可開啟的降落照片。';
+      globe.repaint();
       return;
     }
     const photo=el('img');
     photo.alt=placeName(stop)+' 的降落景色';
     photo.decoding='async';
     photo.onload=()=>{
-      if (request!==windowRequest || !dialog.open) return;
+      if (request!==windowRequest || panel.hidden) return;
       windowStop=stop;
       caption.textContent=placeName(stop);
       const arrived=timeString(stop.arrived,stop.timezone,true) || formatDay.format(stop.arrived);
       date.textContent=arrived+' 降落';
       status.textContent='';
       view.replaceChildren(photo);
+      globe.repaint();
     };
     photo.onerror=()=>showCandidate(index+1);
     photo.src=stop.photo;
@@ -687,16 +723,15 @@ $('trail-latest').onclick=()=>{
   selectStop(stops.length-1,true);
 };
 $('trail-photo').onclick=()=>openStopWindow(stops[selectedIndex]?.id);
-$('country-window-close').onclick=()=>$('country-window').close();
-$('country-window').onclick=event=>{if (event.target===$('country-window')) $('country-window').close();};
-$('country-window').addEventListener('close',()=>{
-  windowRequest++;
-  $('country-window-view').replaceChildren();
+$('country-window-close').onclick=closeWindow;
+document.addEventListener('keydown',event=>{
+  if (event.key==='Escape' && !document.querySelector('dialog[open]') && !$('country-window').hidden) closeWindow();
 });
 $('lightbox').querySelector('[data-close]').onclick=()=>$('lightbox').close();
 $('theme').onclick=()=>{
   const night=document.body.dataset.theme!=='night';
   document.body.dataset.theme=night?'night':'day';
+  document.querySelector('meta[name=theme-color]').content=night?'#0b1821':'#eef4f5';
   $('theme').replaceChildren(icon(night?'sun':'moon'));
   $('theme').setAttribute('aria-label',night?'切換日航配色':'切換夜航配色');
   globe.repaint();

@@ -1,4 +1,4 @@
-window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry,onDrag,onStory}={}) {
+window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry,onDrag,onStory,onDraw,bluePalette=false}={}) {
   const canvas = document.querySelector('#earth');
   const world = canvas.parentElement;
   const ctx = canvas.getContext('2d');
@@ -104,30 +104,42 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry,onD
       ctx.fillRect(sx,sy,i%9===0?1.5:1,i%9===0?1.5:1);
     }
     ctx.save();
-    ctx.shadowColor=night?'#a48ce291':'#9f91d883';ctx.shadowBlur=37;
-    shape(sphere,night?'#333256':'#becbf0',night?'#e3d2ff70':'#ffffff91');
+    ctx.shadowColor=bluePalette?(night?'#73b3cb80':'#7aa6b87d'):(night?'#a48ce291':'#9f91d883');ctx.shadowBlur=37;
+    shape(sphere,bluePalette?(night?'#213b4b':'#bfd8e3'):(night?'#333256':'#becbf0'),night?(bluePalette?'#e3f4ff70':'#e3d2ff70'):'#ffffff91');
     ctx.restore();
 
     const light = ctx.createRadialGradient(x-r*.35,y-r*.39,r*.06,x,y,r*1.13);
-    light.addColorStop(0,night?(journeyTrail?'#283750':'#565886'):'#f2f4ff');
-    light.addColorStop(.62,night?(journeyTrail?'#121e35':'#323b63'):'#c9dbfa');
-    light.addColorStop(1,night?(journeyTrail?'#0a1327':'#1b2448'):'#a9b7e0');
+    if (bluePalette) {
+      light.addColorStop(0,night?'#2b5269':'#f3fafc');
+        light.addColorStop(.62,night?'#163243':'#c5dee9');
+      light.addColorStop(1,night?'#0b2331':'#9ab9cd');
+    } else {
+      light.addColorStop(0,night?(journeyTrail?'#283750':'#565886'):'#f2f4ff');
+      light.addColorStop(.62,night?(journeyTrail?'#121e35':'#323b63'):'#c9dbfa');
+      light.addColorStop(1,night?(journeyTrail?'#0a1327':'#1b2448'):'#a9b7e0');
+    }
     shape(sphere,light);
     const terrain = ctx.createLinearGradient(x-r,y-r,x+r,y+r);
-    terrain.addColorStop(0,night?(journeyTrail?'#64718f':'#aaa1d0'):'#fffaff');
-    terrain.addColorStop(.52,night?(journeyTrail?'#485777':'#777bab'):'#f2eeff');
-    terrain.addColorStop(1,night?(journeyTrail?'#2c3855':'#515580'):'#cbc9ef');
+    if (bluePalette) {
+      terrain.addColorStop(0,night?'#829ca8':'#fffbef');
+        terrain.addColorStop(.52,night?'#527382':'#eee9d9');
+      terrain.addColorStop(1,night?'#32505f':'#d5dbd1');
+    } else {
+      terrain.addColorStop(0,night?(journeyTrail?'#64718f':'#aaa1d0'):'#fffaff');
+      terrain.addColorStop(.52,night?(journeyTrail?'#485777':'#777bab'):'#f2eeff');
+      terrain.addColorStop(1,night?(journeyTrail?'#2c3855':'#515580'):'#cbc9ef');
+    }
     if (countries) shape(countries,terrain);
     if (features) {
       ctx.beginPath();
       for (const feature of features) path(feature);
-      ctx.lineWidth=.65;ctx.strokeStyle=night?'#ddd0ff45':'#8276ac54';ctx.stroke();
+      ctx.lineWidth=.65;ctx.strokeStyle=bluePalette?(night?'#dcf1f149':'#44637243'):(night?'#ddd0ff45':'#8276ac54');ctx.stroke();
     }
-    shape(grid,null,night?(journeyTrail?'#a2aec525':'#e6d9ff3d'):'#756db03b',.64);
+    shape(grid,null,bluePalette?(night?'#abcdd42b':'#4a778541'):night?(journeyTrail?'#a2aec525':'#e6d9ff3d'):'#756db03b',.64);
 
     const shade=ctx.createLinearGradient(x-r,y-r,x+r*.9,y+r*.9);
-    shade.addColorStop(0,night?'#ffe1ff29':'#ffffff8c');shade.addColorStop(.48,'#fff0');shade.addColorStop(.8,night?'#140c2840':'#eaa1bf18');shade.addColorStop(1,night?'#22183d80':'#65509443');
-    shape(sphere,shade,night?'#e0d0ff8a':'#ffffffdc',1.25);
+    shade.addColorStop(0,bluePalette?(night?'#d4f5ff24':'#ffffff82'):night?'#ffe1ff29':'#ffffff8c');shade.addColorStop(.48,'#fff0');shade.addColorStop(.8,bluePalette?(night?'#071b2b3a':'#f5dfb722'):night?'#140c2840':'#eaa1bf18');shade.addColorStop(1,bluePalette?(night?'#0b1c3180':'#3d687444'):night?'#22183d80':'#65509443');
+    shape(sphere,shade,bluePalette?(night?'#c2e7eea3':'#ffffffec'):night?'#e0d0ff8a':'#ffffffdc',1.25);
 
     const center=projection.invert([x,y]);
     const show = (coord) => center && d3.geoDistance(center,coord) < 1.54;
@@ -151,7 +163,7 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry,onD
         shape(line,null,gradient,1.65);
         ctx.shadowBlur=0;
       } else {
-        shape(line,null,active?(night?'#ffcbb3':'#9f476b'):(night?'#b5c6ed':'#665896'),trail?1:active?1.4:.95);
+        shape(line,null,active?(night?'#ffcbb3':'#9f476b'):(bluePalette?(night?'#afcdd7':'#537888'):(night?'#b5c6ed':'#665896')),trail?1:active?1.4:.95);
       }
     }
     ctx.restore();
@@ -180,6 +192,7 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry,onD
         if (onStory) note.style.setProperty('--note-anchor',(px-left)+'px');
       }
     }
+    onDraw?.(coord=>show(coord)?projection(coord):null,width,height);
   }
   function resize() {
     const rect=canvas.getBoundingClientRect();
