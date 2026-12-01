@@ -3,11 +3,12 @@
 const $ = id => document.getElementById(id);
 const api = '/api/extended/personal';
 const taipei = 'Asia/Taipei';
+const taipeiPosition = {lon:121.5654,lat:25.033};
 const formatDay = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,month:'numeric',day:'numeric'});
 const chat = {turns:[],draft:'',pending:'',retry:null,error:'',historyReady:false,historyLoading:false,historyError:''};
 const stops = [];
 const landingNotes = new Map();
-const globe = window.ExtendedGlobe(openStopWindow,{trail:true,onCountry:openCountryWindow,onDrag:pausePlayback,onStory:openStory,onDraw:placeWindow,bluePalette:true});
+const globe = window.ExtendedGlobe(openStopWindow,{trail:true,onCountry:openCountryWindow,onDrag:pausePlayback,onStory:openStory,onDraw:drawGlobeOverlays,bluePalette:true});
 const quietBeforeShare = 75_000;
 const regionNames = new Intl.DisplayNames('zh-TW',{type:'region'});
 const takeoffTime = 320, landingTime = 180;
@@ -46,7 +47,7 @@ function timeString(at,timezone,includeDay=false) {
 }
 
 const placeName = item => item.place || [item.name,item.country].filter(Boolean).join('・');
-const mappable = item => Number.isFinite(item.lat) && Number.isFinite(item.lon);
+const mappable = item => Number.isFinite(item?.lat) && Number.isFinite(item.lon);
 
 function paintTrail(index,inFlight) {
   if (paintedIndex===index && paintedInFlight===inFlight) return;
@@ -291,6 +292,26 @@ function openCountryWindow(feature,clicked) {
     .sort((a,b)=>a.distance-b.distance||b.stop.arrived-a.stop.arrived)
     .map(({stop})=>stop);
   showWindow(name,candidates,clicked);
+}
+
+function drawGlobeOverlays(project,width,height) {
+  const home=project([taipeiPosition.lon,taipeiPosition.lat]);
+  const destination=mappable(current)?project([current.lon,current.lat]):null;
+  const gap=home&&destination?Math.hypot(home[0]-destination[0],home[1]-destination[1]):Infinity;
+  const homeMarker=$('position-taipei');
+  homeMarker.toggleAttribute('data-nearby',gap<70);
+  homeMarker.toggleAttribute('data-overlap',gap<8);
+  positionMarker(homeMarker,home,width,height);
+  positionMarker($('position-parallel'),destination,width,height);
+  placeWindow(project,width,height);
+}
+
+function positionMarker(marker,point,width,height) {
+  marker.hidden=!point || point[0]<6 || point[0]>width-6 || point[1]<22 || point[1]>height-28;
+  if (marker.hidden) return;
+  const [x,y]=point;
+  marker.style.transform='translate('+x+'px,'+y+'px)';
+  marker.dataset.edge=x<39?'left':x>width-39?'right':'';
 }
 
 function placeWindow(project,width,height) {
@@ -620,11 +641,20 @@ async function loadFlights() {
   flightsLoading=true;
   try {
     const data=await request('/flights');
+    const first=!current;
     const changed=current?.stationId!==data.items[0]?.stationId;
     aiReady=data.ai;
     setMapStops(data.items);
     current=data.items[0];
     serverClockOffset=data.serverTime-Date.now();
+    const parallel=$('focus-parallel');
+    parallel.disabled=!mappable(current);
+    $('parallel-position').textContent=parallel.disabled?'平行的你':'平行的你 · '+current.name;
+    parallel.setAttribute('aria-label',parallel.disabled?'查看平行的你的位置':'查看平行的你的位置，'+placeName(current));
+    if (first && !parallel.disabled) {
+      const [lon,lat]=d3.geoInterpolate([taipeiPosition.lon,taipeiPosition.lat],[current.lon,current.lat])(.5);
+      globe.focus({lon,lat});
+    } else globe.repaint();
     renderChat();
     if (changed) scheduleShare();
   } catch (error) { $('trail-feedback').textContent=error.message; }
@@ -801,10 +831,19 @@ $('trail-slider').onkeydown=event=>{
 $('trail-play').onclick=togglePlayback;
 $('trail-prev').onclick=()=>stepFlight(-1);
 $('trail-next').onclick=()=>stepFlight(1);
-$('trail-latest').onclick=()=>{
+$('focus-taipei').onclick=()=>{
   stopPlayback();
-  selectStop(stops.length-1,true);
+  closeWindow();
+  selectStop(Math.round(trailPosition));
+  globe.focus(taipeiPosition);
 };
+function focusLatestLanding() {
+  stopPlayback();
+  closeWindow();
+  selectStop(stops.length-1,true);
+}
+$('focus-parallel').onclick=focusLatestLanding;
+$('trail-latest').onclick=focusLatestLanding;
 $('trail-photo').onclick=()=>openStopWindow(stops[selectedIndex]?.id);
 document.addEventListener('keydown',event=>{
   if (event.key==='Escape' && !document.querySelector('dialog[open]') && !$('country-window').hidden) closeWindow();

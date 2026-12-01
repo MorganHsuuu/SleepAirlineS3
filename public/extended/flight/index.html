@@ -52,11 +52,19 @@
   </header>
   <main class="journey">
     <section class="map-area" aria-labelledby="headline">
-      <div class="replay-map-heading"><h1 id="headline">旅程軌跡</h1><p>點國家看窗景</p></div>
+      <div class="replay-map-heading">
+        <h1 id="headline">旅程軌跡</h1><p>點國家看窗景</p>
+        <div class="position-key" role="group" aria-label="旅客位置">
+          <button id="focus-taipei" type="button" class="glass pill position-home" aria-label="查看你的位置，台北"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span>你 · 台北</span></button>
+          <button id="focus-parallel" type="button" class="glass pill position-parallel" aria-label="查看平行的你的位置" disabled><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg><span id="parallel-position">平行的你</span></button>
+        </div>
+      </div>
       <div class="world-wrap">
         <div id="world" class="world">
           <canvas id="earth" role="img" aria-label="降落軌跡，可拖曳旋轉地球，點國家看窗景"></canvas>
           <div id="pins" class="pins"></div>
+          <span class="globe-position position-home" id="position-taipei" aria-hidden="true" hidden><span>你 · 台北</span></span>
+          <span class="globe-position position-parallel" id="position-parallel" aria-hidden="true" hidden><span>平行的你</span></span>
           <span id="route-aircraft" class="route-aircraft" aria-hidden="true" hidden><svg class="aircraft-icon"><use href="#i-flight-aircraft"/></svg></span>
           <button type="button" id="map-note" class="glass map-note" hidden></button>
           <div id="country-window" class="country-window" hidden>

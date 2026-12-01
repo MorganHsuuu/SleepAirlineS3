@@ -10,6 +10,22 @@
 .replay .map-area{min-width:0}
 .replay .replay-map-heading{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .replay .replay-map-heading p{color:var(--muted);font-size:11px}
+.replay .position-key{display:flex;align-items:center;gap:6px;margin-left:auto;max-width:100%}
+.replay .position-key .pill{min-width:0;min-height:30px;gap:5px;padding:4px 9px;font-size:11px;font-weight:650;white-space:nowrap;color:var(--ink)}
+.replay .position-key .icon{width:13px;height:13px;color:var(--position-ink)}
+.replay #parallel-position{overflow:hidden;text-overflow:ellipsis}
+.replay .position-home{--position-ink:#88dbe7;--position-edge:#9ee5ec}
+.replay .position-parallel{--position-ink:#ffe3b5;--position-edge:#ffd393}
+.replay[data-theme=day] .position-home{--position-ink:#206475;--position-edge:#3a8292}
+.replay[data-theme=day] .position-parallel{--position-ink:#865017;--position-edge:#ac763a}
+.replay .globe-position{position:absolute;z-index:2;pointer-events:none;inset:0 auto auto 0}
+.replay .globe-position::before{content:"";position:absolute;left:0;top:0;width:11px;height:11px;box-sizing:border-box;transform:translate(-50%,-50%);border-radius:50%;border:2px solid var(--position-edge);background:var(--strong);box-shadow:0 0 12px var(--position-edge)}
+.replay .globe-position.position-parallel::before{width:9px;height:9px;background:var(--position-edge)}
+.replay .globe-position[data-overlap].position-home::before{width:17px;height:17px}
+.replay .globe-position span{position:absolute;top:11px;left:0;transform:translateX(-50%);padding:3px 7px;border:1px solid var(--edge);border-radius:8px;color:var(--position-ink);background:var(--strong);white-space:nowrap;font-size:10px;font-weight:720}
+.replay .globe-position[data-edge=left] span{transform:none}
+.replay .globe-position[data-edge=right] span{transform:translateX(-100%)}
+.replay .globe-position[data-nearby].position-home span{top:auto;bottom:11px}
 .replay h1{font-size:clamp(24px,3vw,34px);letter-spacing:-.04em;margin:0}
 .replay .world-wrap{height:clamp(300px,min(42vw,calc(100dvh - 238px)),540px);margin:0 -12px}
 .replay .world-wrap:before{inset:9% 8% 8%}
