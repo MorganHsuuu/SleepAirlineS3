@@ -1,4 +1,4 @@
-window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry,onDrag}={}) {
+window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry,onDrag,onStory}={}) {
   const canvas = document.querySelector('#earth');
   const world = canvas.parentElement;
   const ctx = canvas.getContext('2d');
@@ -172,8 +172,12 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry,onD
       if (active && !node.hidden && stop.story && py > 76) {
         note.hidden=false;
         const bounds=note.getBoundingClientRect();
-        note.style.left=Math.max(4,Math.min(px-15,width-bounds.width-4))+'px';
-        note.style.top=Math.max(2,py-bounds.height-17)+'px';
+        const left=Math.max(4,Math.min(px-15,width-bounds.width-4));
+        const top=py-bounds.height-17;
+        if (onStory && top<4) { note.hidden=true;continue; }
+        note.style.left=left+'px';
+        note.style.top=Math.max(2,top)+'px';
+        if (onStory) note.style.setProperty('--note-anchor',(px-left)+'px');
       }
     }
   }
@@ -250,7 +254,10 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry,onD
     if (action==='reset') { zoom=1;focus(start); }
     else { zoom=Math.min(1.6,Math.max(.77,zoom*(action==='in'?1.14:1/1.14)));request(); }
   }));
-  note.addEventListener('click',() => select(selected,false,true));
+  note.addEventListener('click',() => {
+    if (onStory) onStory(stations.find(stop=>stop.id===selected)?.story);
+    else select(selected,false,true);
+  });
   return {
     repaint: request,
     set(data,id) {
@@ -280,7 +287,11 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry,onD
         const label=document.createElement('small');
         label.textContent=stop.name+' · 旅程訊息';
         const snippet=Array.from(stop.story.text);
-        note.replaceChildren(label,document.createTextNode(snippet.slice(0,42).join('')+(snippet.length>42?'…':'')));
+        const limit=onStory?82:42;
+        const body=document.createElement('span');
+        body.textContent=snippet.slice(0,limit).join('')+(snippet.length>limit?'…':'');
+        note.replaceChildren(label,body);
+        if (onStory) note.setAttribute('aria-label',label.textContent+'，'+body.textContent+'，查看完整訊息');
       }
       request();
     },

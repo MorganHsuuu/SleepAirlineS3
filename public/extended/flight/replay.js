@@ -6,7 +6,7 @@ const taipei = 'Asia/Taipei';
 const formatDay = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,month:'numeric',day:'numeric'});
 const chat = {turns:[],draft:'',pending:'',retry:null,error:'',historyReady:false,historyLoading:false,historyError:''};
 const stops = [];
-const globe = window.ExtendedGlobe(openStopWindow,{trail:true,onCountry:openCountryWindow,onDrag:pausePlayback});
+const globe = window.ExtendedGlobe(openStopWindow,{trail:true,onCountry:openCountryWindow,onDrag:pausePlayback,onStory:openStory});
 const quietBeforeShare = 75_000;
 const regionNames = new Intl.DisplayNames('zh-TW',{type:'region'});
 const takeoffTime = 320, landingTime = 180;
@@ -56,9 +56,20 @@ function paintTrail(index,inFlight) {
     return {
       ...item,trailLabel:placeName(item),origin:previous?[previous.lon,previous.lat]:item.origin,
       trailOpacity:i===index&&!inFlight?1:.10+.45*((i+1)/(index+1))**1.85,
+      story:i===index&&!inFlight?chat.turns.findLast(turn=>turn.role==='assistant' && turn.flight===item.stationId):undefined,
     };
   });
   globe.set(visible,inFlight?undefined:stops[index].id);
+}
+
+function openStory(story) {
+  if (!story) return;
+  pausePlayback();
+  const message=$('travel-message-'+story.id);
+  if (message) {
+    message.scrollIntoView({block:'nearest'});
+    message.focus({preventScroll:true});
+  }
 }
 
 function positionSlider(position) {
@@ -377,6 +388,10 @@ function renderChat(forceScroll=false) {
     }
     const mine=turn.role==='user';
     const row=el('div',mine?'message mine':'message'),avatar=el('span','avatar');
+    if (turn.id) {
+      row.id='travel-message-'+turn.id;
+      row.tabIndex=-1;
+    }
     avatar.append(icon(mine?'user':'spark'));
     avatar.setAttribute('aria-hidden','true');
     const pack=el('div','pack'),bubble=el('div','bubble');
@@ -433,6 +448,10 @@ function mergeMessages(messages, station, place) {
     existing.set(turn.id,turn);
   }
   chat.turns=[...existing.values()].sort((a,b)=>a.created-b.created);
+  if (selectedIndex>=0 && !paintedInFlight && stops[selectedIndex]?.stationId===station) {
+    paintedIndex=-1;
+    paintTrail(selectedIndex,false);
+  }
 }
 
 async function loadReplayPicture(turn) {

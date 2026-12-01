@@ -10,6 +10,10 @@
 .replay .world-wrap:before{inset:9% 8% 8%}
 .replay[data-theme=night] .world-wrap:before{background:radial-gradient(ellipse,#718dc52a 14%,#465f9450 54%,transparent 73%)}
 .replay .map-controls{right:12px;bottom:14px;z-index:3}
+.replay .map-note{width:min(260px,62%);padding:12px 15px;border-radius:18px;background:var(--glass);font-size:13px;overflow-wrap:anywhere}
+.replay .map-note span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.replay .map-note::after{left:var(--note-anchor,15px);height:16px;bottom:-16px}
+.replay .message:focus{outline:1px solid var(--accent2);outline-offset:3px;border-radius:14px}
 .replay .aircraft-icon{display:block;flex:none;color:#fff3de}
 .replay .route-aircraft{position:absolute;z-index:2;display:grid;place-items:center;pointer-events:none;width:38px;height:38px;filter:drop-shadow(0 0 4px #ffca9184) drop-shadow(0 1px 2px #101729)}
 .replay .route-aircraft .aircraft-icon{width:34px;height:34px}
