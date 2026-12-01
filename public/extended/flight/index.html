@@ -59,22 +59,14 @@
           <div id="pins" class="pins"></div>
           <span id="route-aircraft" class="route-aircraft" aria-hidden="true" hidden><svg class="aircraft-icon"><use href="#i-flight-aircraft"/></svg></span>
           <button type="button" id="map-note" class="glass map-note" hidden></button>
-          <section id="country-window" class="country-window" hidden aria-labelledby="country-window-title">
-            <div class="window-card">
-              <button type="button" class="glass circle window-close" id="country-window-close" aria-label="關閉舷窗"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-              <div class="window-rim">
-                <div class="window-pane">
-                  <div class="window-view" id="country-window-view"></div>
-                  <p id="country-window-status" role="status"></p>
-                </div>
-              </div>
-              <div class="window-caption">
-                <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
-                <div><h2 id="country-window-title"></h2><p id="country-window-date"></p></div>
-                <button id="window-note" class="glass pill quick" type="button" hidden>查看筆記</button>
-              </div>
-            </div>
-          </section>
+          <div id="country-window" class="country-window" hidden>
+            <button type="button" id="country-window-expand" class="window-rim" aria-label="放大舷窗" title="放大舷窗">
+              <span class="window-pane">
+                <span class="window-view" id="country-window-view"></span>
+                <span id="country-window-status" role="status"></span>
+              </span>
+            </button>
+          </div>
         </div>
         <div class="map-controls" aria-label="地球控制">
           <button type="button" class="glass circle" data-globe="in" aria-label="放大" title="放大"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
@@ -169,6 +161,10 @@
   <dialog id="lightbox" class="lightbox">
     <button type="button" class="glass circle close" data-close="lightbox" aria-label="關閉照片"><svg class="icon"><use href="#i-close"/></svg></button>
     <img alt="完整的旅行照片" id="lightbox-image">
+    <div class="window-caption" id="lightbox-landing" hidden>
+      <div><h2 id="country-window-title"></h2><p id="country-window-date"></p></div>
+      <button id="window-note" class="glass pill quick" type="button">查看筆記</button>
+    </div>
   </dialog>
 </body>
 </html>

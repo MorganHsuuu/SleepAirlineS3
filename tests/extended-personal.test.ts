@@ -5,6 +5,8 @@ import express from 'express';
 import OpenAI from 'openai';
 import routes from '../src/lib/extended/personal';
 import { getNotionClient } from '../src/lib/notion/client';
+import { generateMoment, replayLocationMismatch } from '../src/lib/extended/prompts';
+import type { Message, Station } from '../src/lib/extended/model';
 
 test('personal diary and archived journeys stay scoped to the signed-in traveler', async (t) => {
   const passengerId='PAX-TESTPERSONAL';
@@ -203,4 +205,36 @@ test('anonymous demo chat sends the latest message and earlier context to the ge
   });
   assert.equal(foreign.status,403);
   assert.equal(seen.length,1);
+});
+
+test('a Florida landing rejects Hong Kong as the current scene', async (t) => {
+  const station: Station={
+    id:'florida',owner:'you',member:'平行的自己',name:'墨爾本',country:'美國',
+    timezone:'America/New_York',lat:28.08363,lon:-80.60811,arrived:Date.now()-86400_000,origin:[121.5,25],
+  };
+  const source: Message={id:'question',owner:'you',member:'你',kind:'human',channel:'you',station:station.id,text:'你現在在做什麼？',created:Date.now()};
+  const bad={...source,id:'bad',kind:'ai' as const,text:'香港的夜晚正靜謐。'};
+  const old={...bad,id:'past',station:'hong-kong',destination:'香港'};
+  const scene={activity:'rest',location:'香港的房間',object:'茶杯',action:'坐著',light:'窗外燈光'};
+  let reply={text:'我在窗邊喝茶。',scene};
+  const model=t.mock.method(OpenAI.prototype,'post',async (_path:string, opts:{body:{messages:Array<{content:string}>}})=>{
+    const context=JSON.parse(opts.body.messages[1].content);
+    assert.equal(context.placeName,'墨爾本・美國佛州');
+    assert.equal(context.previous.length,1);
+    assert.equal(context.previous[0].sameStation,false);
+    return {choices:[{message:{content:JSON.stringify(reply)}}]};
+  });
+  const args={station,source,kind:'chat',channel:'you',history:[old,bad],replay:true};
+  assert.equal(replayLocationMismatch(bad,station),true);
+  assert.equal(replayLocationMismatch({text:'從美國佛州的窗邊看出去。'},station),false);
+  assert.equal(replayLocationMismatch({text:'我在澳洲的墨爾本。'},station),true);
+  const rejected=await generateMoment(args);
+  assert.match(rejected.text,/我現在在墨爾本・美國佛州/);
+  assert.equal(rejected.scene,undefined);
+  reply={text:'我現在躺在床上，香港的夜晚正靜謐。',scene:{...scene,location:'窗邊'}};
+  assert.match((await generateMoment(args)).text,/我現在在墨爾本・美國佛州/);
+  reply={text:'我在窗邊喝茶。',scene:{...scene,location:'窗邊'}};
+  assert.equal((await generateMoment(args)).scene?.location,'窗邊');
+  assert.equal((await generateMoment({...args,source:{...source,text:'你現在在哪裡？'}})).text,'我現在在墨爾本・美國佛州。');
+  assert.equal(model.mock.callCount(),3);
 });

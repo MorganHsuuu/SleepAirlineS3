@@ -8,7 +8,7 @@ import { getArchivedLandingScenery } from '../notion/landscape-images';
 import { parseFlight } from '../notion/flights';
 import { uploadImageToNotion } from '../notion/notion-file-upload';
 import { type Message, type Station } from './model';
-import { generateMoment, generatePicture, replayPlaceName } from './prompts';
+import { generateMoment, generatePicture, replayLocationMismatch, replayPlaceName } from './prompts';
 import { demoChat } from './demo-chat';
 
 const router = Router();
@@ -219,10 +219,11 @@ async function previousNote(landing: Landing): Promise<string | undefined> {
   return (await loadPreviousArrivalStory(flight))?.text;
 }
 
-function publicHistory(data: Awaited<ReturnType<typeof history>>, all=false) {
+function publicHistory(data: Awaited<ReturnType<typeof history>>, all=false, station?: Station|null) {
   const messages=all?data.messages:data.messages.slice(-60);
   return messages.map(({ id,kind,text,created,scene,noteMessage,proactive,pictureRequested }) => ({
     id,kind,text,created,noteMessage,proactive,pictureRequested,photo:data.photos.get(id),sceneAvailable:Boolean(scene),
+    locationMismatch:station && kind==='ai' && replayLocationMismatch({text,scene},station) || undefined,
   }));
 }
 
@@ -249,7 +250,9 @@ async function earlierDialogue(user: Identity, landing: Landing, currentCount: n
     if (journey.label.arrived>=landing.label.arrived) continue;
     const data=await notesAndHistory(journey.flight.notionId);
     const destination=replayPlaceName(journey.label.name,journey.label.country,journey.label.timezone);
-    messages.unshift(...data.messages.slice(-14).map(message=>({...message,destination})));
+    const localMessages=data.messages.slice(-14).filter(message=>message.kind!=='ai' ||
+      !journey.station || !replayLocationMismatch(message,journey.station));
+    messages.unshift(...localMessages.map(message=>({...message,destination})));
     if (messages.length+currentCount>=14) break;
   }
   return messages;
@@ -331,7 +334,7 @@ router.get('/state',async (_req,res) => {
     const landing=await getLanding(res.locals.user);
     if (!landing) return res.json({station:null,note:'',canNote:false,ai:Boolean(openAiApiKey()),messages:[]});
     const data=await history(landing);
-    return res.json({station:landing.station,note:data.note,canNote:!res.locals.user.researcher,ai:!res.locals.user.researcher && Boolean(openAiApiKey()),messages:publicHistory(data)});
+    return res.json({station:landing.station,note:data.note,canNote:!res.locals.user.researcher,ai:!res.locals.user.researcher && Boolean(openAiApiKey()),messages:publicHistory(data,false,landing.station)});
   } catch { return res.status(502).json({error:'暫時讀不到你的旅程，請稍後再試。'}); }
 });
 
@@ -367,7 +370,7 @@ router.get('/history',async (req,res) => {
       const data=await notesAndHistory(journey.flight.notionId,journey.legacyNote);
       const reference=journeyReference(res.locals.user,journey.flight.notionId);
       const note=data.note.trim()?{text:data.note,created:data.noteCreated??journey.label.arrived}:null;
-      groups.push({reference,station:journey.station?.id,place:replayPlaceName(name,country,timezone),note,messages:publicHistory(data,true)});
+      groups.push({reference,station:journey.station?.id,place:replayPlaceName(name,country,timezone),note,messages:publicHistory(data,true,journey.station)});
     }
     return res.json({groups,next});
   } catch { return res.status(502).json({error:'暫時讀不到對話紀錄，請再試一次。'}); }
@@ -392,7 +395,7 @@ router.get('/journey',async (req,res) => {
     if(!journey) return res.status(404).json({error:'找不到這趟旅程。'});
     const data=await notesAndHistory(journey.flight.notionId,journey.legacyNote);
     return res.json({
-      item:journeyCard(journey,user),station:journey.station, note:data.note,messages:publicHistory(data),
+      item:journeyCard(journey,user),station:journey.station, note:data.note,messages:publicHistory(data,false,journey.station),
     });
   } catch { return res.status(502).json({error:'暫時無法打開這趟旅程。'}); }
 });
@@ -454,10 +457,10 @@ router.post('/turn',async (req,res) => {
     if (!landing || landing.station.id!==station) return res.status(409).json({error:'降落紀錄更新了，請重新整理。'});
     const data=await history(landing);
     const entryKey=action==='greeting'?'greeting':action==='note'?'note-'+hash(data.note):key;
-    if(data.entries.has(entryKey) || (action==='greeting' && data.messages.length)) return res.json({messages:publicHistory(data)});
-    if(action==='note' && !data.note) return res.json({messages:publicHistory(data)});
+    if(data.entries.has(entryKey) || (action==='greeting' && data.messages.length)) return res.json({messages:publicHistory(data,false,landing.station)});
+    if(action==='note' && !data.note) return res.json({messages:publicHistory(data,false,landing.station)});
     if(action==='update' && data.messages.some(m=>m.kind==='ai' && Date.now()-m.created<(m.proactive?9*60_000:75_000))) {
-      return res.json({messages:publicHistory(data)});
+      return res.json({messages:publicHistory(data,false,landing.station)});
     }
     if(data.messages.filter((m) => m.kind==='ai' && Date.now()-m.created<60_000).length>=5) {
       return res.status(429).json({error:'訊息送得有點快，請稍後再試。'});
@@ -480,7 +483,7 @@ router.post('/turn',async (req,res) => {
     const entry={ key:entryKey,messages:source?[source,reply]:[reply] };
     await appendTurn(landing,entry);
     data.messages.push(...entry.messages);
-    return res.json({messages:publicHistory(data)});
+    return res.json({messages:publicHistory(data,false,landing.station)});
   } catch (err) {
     console.warn('[extended/personal] turn failed', (err as {status?:number}).status || 'local');
     return res.status(503).json({error:'這則回覆沒能送達，請再試一次。'});
@@ -494,8 +497,8 @@ router.post('/photo',async (req,res) => {
     if (!landing || landing.station.id!==req.body?.station) return res.status(409).json({error:'降落紀錄更新了，請重新整理。'});
     const data=await history(landing);
     const moment=data.messages.find((m) => m.kind==='ai' && m.scene && m.id===req.body?.id);
-    if (!moment) return res.status(404).json({error:'找不到可生成照片的訊息。'});
-    if (data.photos.has(moment.id)) return res.json({messages:publicHistory(data)});
+    if (!moment || replayLocationMismatch(moment,landing.station)) return res.status(404).json({error:'找不到可生成照片的當地訊息。'});
+    if (data.photos.has(moment.id)) return res.json({messages:publicHistory(data,false,landing.station)});
     if(data.photos.size>=4) return res.status(429).json({error:'這段旅程已保存四張照片。'});
     const jpg=await generatePicture(landing.station,moment);
     const upload=await uploadImageToNotion(Buffer.from(jpg,'base64'),'extended-'+moment.id+'.jpg','image/jpeg');
@@ -504,7 +507,7 @@ router.post('/photo',async (req,res) => {
       body:JSON.stringify({children:[{object:'block',type:'image',image:{type:'file_upload',file_upload:{id:upload},caption:rich(photoLabel+moment.id)}}]}),
     });
     if(!response.ok) throw new Error('Notion photo attachment failed');
-    return res.json({messages:publicHistory(await history(landing))});
+    return res.json({messages:publicHistory(await history(landing),false,landing.station)});
   } catch { return res.status(503).json({error:'照片沒能儲存，請稍後再試。'}); }
 });
 export default router;

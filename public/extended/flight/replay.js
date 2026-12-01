@@ -14,7 +14,7 @@ const takeoffTime = 320, landingTime = 180;
 
 let current, selectedIndex=-1, aiReady=false, serverClockOffset=0, flightsLoading=false;
 let shareEnabled=true, shareTimer, sharePending, sharesSent=0, lastSent=0;
-let windowRequest=0, noteRequest=0, windowAnchor, windowStop, historyCursor, authenticated=false, researcher=false, sessionScope;
+let windowRequest=0, noteRequest=0, windowAnchor, windowStop, expandedStop, historyCursor, authenticated=false, researcher=false, sessionScope;
 let trailPosition=0, paintedIndex=-1, paintedInFlight=false, settleFrame;
 let playback;
 
@@ -57,7 +57,7 @@ function paintTrail(index,inFlight) {
     return {
       ...item,trailLabel:placeName(item),origin:previous?[previous.lon,previous.lat]:item.origin,
       trailOpacity:i===index&&!inFlight?1:.10+.45*((i+1)/(index+1))**1.85,
-      story:i===index&&!inFlight?chat.turns.findLast(turn=>turn.role==='assistant' && turn.flight===item.stationId):undefined,
+      story:i===index&&!inFlight?chat.turns.findLast(turn=>turn.role==='assistant' && turn.flight===item.stationId && !turn.locationMismatch):undefined,
     };
   });
   globe.set(visible,inFlight?undefined:stops[index].id);
@@ -291,14 +291,14 @@ function placeWindow(project,width,height) {
   }
   const [x,y]=point;
   const w=panel.offsetWidth,h=panel.offsetHeight;
-  const right=x+w+22<=width || x<w+22;
-  const left=Math.max(6,Math.min(right?x+16:x-w-16,width-w-6));
-  const top=Math.max(6,Math.min(y-h/2,height-h-6));
+  const top=y-h-12;
+  if (top<4) {
+    panel.removeAttribute('data-positioned');
+    return;
+  }
+  const left=Math.max(5,Math.min(x-w/2,width-w-5));
   panel.style.transform='translate('+left+'px,'+top+'px)';
-  const edgeX=right?left:left+w, edgeY=Math.max(top+14,Math.min(y,top+h-14));
-  const dx=x-edgeX,dy=y-edgeY;
-  panel.style.setProperty('--tether-length',Math.hypot(dx,dy)+'px');
-  panel.style.setProperty('--tether-position','translate('+(edgeX-left)+'px,'+(edgeY-top)+'px) rotate('+Math.atan2(dy,dx)+'rad)');
+  panel.style.setProperty('--tether-x',(x-left)+'px');
   panel.setAttribute('data-positioned','');
 }
 
@@ -312,16 +312,16 @@ function closeWindow() {
 }
 
 function showWindow(title,candidates,anchor) {
+  if (windowAnchor && d3.geoDistance(windowAnchor,anchor)<.008) { closeWindow();return; }
   const panel=$('country-window'), view=$('country-window-view');
-  const caption=$('country-window-title'), date=$('country-window-date'), status=$('country-window-status');
+  const trigger=$('country-window-expand'), status=$('country-window-status');
   const request=++windowRequest;
   windowAnchor=anchor;
   panel.removeAttribute('data-positioned');
   windowStop=candidates[0];
-  $('window-note').hidden=!windowStop;
-  caption.textContent=title;
-  date.textContent='';
-  status.textContent=candidates.length?'正在打開窗景…':'這裡還沒有降落照片。';
+  trigger.disabled=true;
+  trigger.setAttribute('aria-label',title+' 的舷窗');
+  status.textContent=candidates.length?'讀取中…':'沒有照片';
   view.replaceChildren();
   panel.hidden=false;
   globe.repaint();
@@ -330,22 +330,21 @@ function showWindow(title,candidates,anchor) {
     if (request!==windowRequest || panel.hidden) return;
     const stop=candidates[index];
     if (!stop) {
-      status.textContent='這裡沒有可開啟的降落照片。';
-      globe.repaint();
+      status.textContent='沒有照片';
+      trigger.disabled=!windowStop;
+      trigger.setAttribute('aria-label',title+' 的降落紀錄');
       return;
     }
     const photo=el('img');
-    photo.alt=placeName(stop)+' 的降落景色';
+    photo.alt='';
     photo.decoding='async';
     photo.onload=()=>{
       if (request!==windowRequest || panel.hidden) return;
       windowStop=stop;
-      caption.textContent=placeName(stop);
-      const arrived=timeString(stop.arrived,stop.timezone,true) || formatDay.format(stop.arrived);
-      date.textContent=arrived+' 降落';
+      trigger.disabled=false;
+      trigger.setAttribute('aria-label','放大'+placeName(stop)+'的舷窗');
       status.textContent='';
       view.replaceChildren(photo);
-      globe.repaint();
     };
     photo.onerror=()=>showCandidate(index+1);
     photo.src=stop.photo;
@@ -353,11 +352,22 @@ function showWindow(title,candidates,anchor) {
   if (candidates.length) showCandidate(0);
 }
 
-function showPhoto(url) {
-  const image=$('lightbox-image');
-  image.alt='分身分享的旅行照片';
-  image.onerror=()=>$('lightbox').close();
-  image.src=url;
+function showPhoto(url,stop) {
+  const image=$('lightbox-image'), caption=$('lightbox-landing');
+  expandedStop=stop;
+  image.hidden=!url;
+  image.alt=stop?placeName(stop)+' 的降落景色':'分身分享的旅行照片';
+  image.onerror=()=>{
+    if (stop) image.hidden=true;
+    else $('lightbox').close();
+  };
+  if (url) image.src=url;
+  else image.removeAttribute('src');
+  caption.hidden=!stop;
+  if (stop) {
+    $('country-window-title').textContent=placeName(stop);
+    $('country-window-date').textContent=(timeString(stop.arrived,stop.timezone,true)||formatDay.format(stop.arrived))+' 降落';
+  }
   if (!$('lightbox').open) $('lightbox').showModal();
 }
 
@@ -434,6 +444,7 @@ function renderChat(forceScroll=false) {
     avatar.append(icon(isNote?'note':mine?'user':'spark'));
     avatar.setAttribute('aria-hidden','true');
     const pack=el('div','pack'),bubble=el('div','bubble');
+    if (turn.locationMismatch) bubble.append(el('span','note-label','這則 AI 訊息的地點與降落紀錄不符'));
     bubble.append(el('p','',turn.text));
     if (turn.picture) bubble.append(photoCard(turn.picture));
     if (turn.pictureLoading) bubble.append(el('span','photo-label','照片生成中…'));
@@ -480,7 +491,8 @@ function mergeMessages(messages, station, place) {
     Object.assign(turn,{
       id:message.id,role:message.kind==='human'?'user':'assistant',text:message.text,
       flight:station,place,created:message.created,proactive:message.proactive,
-      picture:message.photo,canGeneratePicture:message.pictureRequested && message.sceneAvailable,
+      picture:message.photo,locationMismatch:message.locationMismatch,
+      canGeneratePicture:message.pictureRequested && message.sceneAvailable && !message.locationMismatch,
     });
     if (message.photo) turn.pictureError='';
     else if (message.pictureRequested && !turn.pictureLoading && !turn.pictureError) {
@@ -707,7 +719,11 @@ for (const button of document.querySelectorAll('[data-close="login"],[data-close
   button.onclick=()=>$(button.dataset.close).close();
 }
 $('note-open').onclick=()=>void openNote(current);
-$('window-note').onclick=()=>void openNote(windowStop,true);
+$('window-note').onclick=()=>void openNote(expandedStop,true);
+$('country-window-expand').onclick=()=>{
+  if (!windowStop) return;
+  showPhoto($('country-window-view').querySelector('img')?.src, windowStop);
+};
 $('older-chat').onclick=()=>void loadHistory(true);
 
 $('trail-slider').oninput=event=>{
@@ -736,7 +752,6 @@ $('trail-latest').onclick=()=>{
   selectStop(stops.length-1,true);
 };
 $('trail-photo').onclick=()=>openStopWindow(stops[selectedIndex]?.id);
-$('country-window-close').onclick=closeWindow;
 document.addEventListener('keydown',event=>{
   if (event.key==='Escape' && !document.querySelector('dialog[open]') && !$('country-window').hidden) closeWindow();
 });

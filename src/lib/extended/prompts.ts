@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { openAiApiKey } from '../ai/openai-env';
+import { CITIES } from '../../data/cities';
 import { activities, type Activity, type Message, type Scene, type Station } from './model';
 
 const storyPrompt = `
@@ -15,6 +16,8 @@ const storyPrompt = `
 筆記只有相關時才帶入。優先 currentLandingNote，其次 previousLandingNote。以前航班的筆記不能當作今天，也不要逐字轉述。用一句自然的問候或追問接住內容。不要把使用者的經歷當成分身做過的事。群組只能參考該群組已公開的對話。
 
 如果 replay 為 true，航班和筆記是這一站的過去，對話發生在 localTime，也就是這座城市此刻的時間。以 city 和 country 一起辨認目的地，不把同名城市混為一談。描寫眼前的活動及光線時，以 localTime 判斷日夜，就算先前的對話或 arrivedLocalTime 不在同一時段也一樣。日程變了可以自然帶過上一件事。只有聊到當時的航班才用降落時間。不要公開私人筆記，也不把虛構的行程歸給真人。
+
+目前的位置只能從 placeName 判斷。previous、replyTo 與筆記裡的任何地名都不能改變分身所在地。回報眼前近況、寫照片說明或填 scene 時，若需要提城市，照用 placeName；一般景物用「窗邊」「附近的小店」等描述即可。不要自行猜地標或沿用上一站的地名。
 
 回放的 localPeriod 是目前所在地的時段，適用於聊天和主動分享。舊訊息的早晚、天色及使用者提到的所在地都不會改變它。stayDuration 是從最近一次降落到現在經過的時間。幾天沒飛可以自然提到「這幾天都待在這裡」，或說自己在同一座城市慢慢熟悉哪個地方。沒有更新的降落就不說自己剛飛來，也不需要每次報停留時間。如果 stayAnswerProvided 為 true，程式會先回答停留時間，你只回答同一則的其他問題。
 
@@ -53,6 +56,47 @@ export function replayPlaceName(name: string, country: string, timezone: string|
     if (match) return match.name;
   }
   return [name,country].filter(Boolean).join('・');
+}
+
+const normalizePlace = (name: string) => name.normalize('NFKC').toLowerCase().trim();
+const placeAliases=new Map<string,{countries:Set<string>;cities:Set<string>}>();
+function addPlaceAlias(name: string, country: string, city?: string) {
+  const key=normalizePlace(name);
+  if (key.length<2) return;
+  const info=placeAliases.get(key)??{countries:new Set<string>(),cities:new Set<string>()};
+  if (city) info.cities.add(city);
+  else info.countries.add(country);
+  placeAliases.set(key,info);
+}
+for (const city of CITIES) {
+  const [localizedCity,localizedCountry]=city.displayName.split(',').map(part=>part.trim());
+  for (const country of [city.country,localizedCountry]) if (country) addPlaceAlias(country,city.countryIso);
+  if (normalizePlace(city.city)===normalizePlace(city.timezone.split('/').at(-1)!.replaceAll('_',' '))) {
+    for (const name of [city.city,localizedCity]) if (name) addPlaceAlias(name,city.countryIso,city.destinationId);
+  }
+}
+for (const name of ['佛州','佛羅里達','佛罗里达','Florida','美国']) addPlaceAlias(name,'US');
+for (const name of ['澳洲','澳大利亚']) addPlaceAlias(name,'AU');
+for (const name of ['Hong Kong','香港']) addPlaceAlias(name,'HK');
+const escapedPlace = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const knownPlaces=new RegExp([...placeAliases.keys()].sort((a,b)=>b.length-a.length).map(name=>{
+  const literal=escapedPlace(name);
+  return /^[a-z]/.test(name)?'(?<![a-z])'+literal+'(?![a-z])':literal;
+}).join('|'),'gu');
+
+export function replayLocationMismatch(message: Pick<Message,'text'|'scene'>, station: Station) {
+  const current=replayPlaceName(station.name,station.country,station.timezone);
+  const destination=CITIES.find(city=>Math.abs(city.latitude-station.lat)<.025 && Math.abs(city.longitude-station.lon)<.025);
+  const country=destination?.countryIso ?? [...(placeAliases.get(normalizePlace(station.country))?.countries??[])][0];
+  const names=new Set([...current.split('・'),station.name,station.country,destination?.city||''].map(normalizePlace));
+  const text=normalizePlace([message.text,...Object.values(message.scene??{})].join(' '));
+  for (const match of text.matchAll(knownPlaces)) {
+    const term=match[0], info=placeAliases.get(term)!;
+    if (names.has(term) || (country && info.countries.has(country)) ||
+        (destination && info.cities.has(destination.destinationId))) continue;
+    return true;
+  }
+  return false;
 }
 
 function localPeriodFor(clock: string|undefined) {
@@ -95,6 +139,9 @@ export async function generateMoment(args: {
   const placeName=replayPlaceName(args.station.name,args.station.country,timezone);
   const stayDuration=stayDurationFor(args.station.arrived,now);
   const request=args.replay ? args.source?.text||'' : '';
+  if (args.replay && /^\s*(?:你)?(?:現在|此刻)?(?:人)?在哪(?:裡|里|兒|邊|個城市|個國家)?[呢嗎呀?？。!！\s]*$/u.test(request)) {
+    return {text:'我現在在'+placeName+'。'};
+  }
   const clockAnswerProvided=/(?:現在|此刻|當地|你那[裡里邊]).{0,12}(?:幾點|幾時|是.{0,3}(?:早上|上午|中午|下午|晚上|夜晚))|幾點了/u.test(request);
   const otherClock=clockAnswerProvided && melbourne.test(request)
     ? /澳洲|澳大利[亞亚]|維州|維多利亞|victoria|australia/iu.test(request) ? melbournePlaces.australia
@@ -122,7 +169,8 @@ export async function generateMoment(args: {
     kind: args.kind,
     currentLandingNote: args.channel==='group' ? undefined : args.currentLandingNote,
     previousLandingNote: args.channel==='group' ? undefined : args.previousLandingNote,
-    previous: args.history.slice(-14).map((m) => ({
+    previous: args.history.filter(m=>!args.replay || m.kind!=='ai' || m.station!==args.station.id ||
+      !replayLocationMismatch(m,args.station)).slice(-14).map((m) => ({
       author: m.kind === 'ai' ? `${m.member}的分身` : `${m.member}本人`,
       isYou: m.kind === 'ai' && m.owner === args.station.owner,
       sameStation: m.station === args.station.id,
@@ -164,6 +212,9 @@ export async function generateMoment(args: {
     emotion: clamp(source.emotion, 35),
     next: clamp(source.next, 90),
   };
+  if (args.replay && replayLocationMismatch({text:continuation,scene},args.station)) {
+    return {text:factAnswer || '我現在在'+placeName+'。'+(localPeriod?'這裡是'+localPeriod+'。':'')};
+  }
   if (!scene.location || !scene.object || !scene.action || !scene.light) {
     if (args.source) return { text };
     throw new Error('Extended story did not include a usable scene');
