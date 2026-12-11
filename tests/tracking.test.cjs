@@ -92,7 +92,7 @@ test('a flight still in the air becomes a growing leg after 10 minutes', () => {
   assert.equal(morning.bars[0].endMin - morning.bars[0].startMin, 480);
 });
 
-test('builds a 14-day chart from 11/11 with de-identified P1–P5 labels', () => {
+test('defaults to three weeks from 11/11 with de-identified P1–P5 labels', () => {
   const now = new Date('2026-11-12T04:00:00.000Z');
   const chart = TrackingChart.buildChart([
     flight({
@@ -112,9 +112,9 @@ test('builds a 14-day chart from 11/11 with de-identified P1–P5 labels', () =>
   ], { groupId: '001', now, timezone: 'Asia/Taipei' });
 
   assert.equal(chart.groupId, '0001');
-  assert.equal(chart.days.length, 14);
+  assert.equal(chart.days.length, 21);
   assert.equal(chart.days[0].date, '2026-11-11');
-  assert.equal(chart.days[13].date, '2026-11-24');
+  assert.equal(chart.days.at(-1).date, '2026-12-01');
   assert.equal(chart.participants.length, 5);
   assert.equal(chart.participants.map((row) => row.code).join(','), 'P1,P2,P3,P4,P5');
   assert.equal(chart.participants.map((row) => row.name).join(','), 'P1,P2,P3,P4,P5');
@@ -126,7 +126,7 @@ test('builds a 14-day chart from 11/11 with de-identified P1–P5 labels', () =>
   assert.equal(firstDay.hasNote, true);
 });
 
-test('sleep bars sit on a continuous 14-day timeline from takeoff to landing', () => {
+test('sleep bars sit on a continuous timeline through the last reported day', () => {
   const now = new Date('2026-11-12T04:00:00.000Z');
   const chart = TrackingChart.buildChart([
     flight({
@@ -134,12 +134,20 @@ test('sleep bars sit on a continuous 14-day timeline from takeoff to landing', (
       landingTime: '2026-11-10T20:00:00.000Z',
       sleepOpportunityMinutes: 240,
     }),
-  ], { groupId: '001', now, timezone: 'Asia/Taipei' });
+    flight({
+      flightId: 'FL-2',
+      takeoffTime: '2026-12-03T16:00:00.000Z',
+      landingTime: '2026-12-03T20:00:00.000Z',
+      sleepOpportunityMinutes: 240,
+    }),
+  ], { groupId: '001', now, timezone: 'Asia/Taipei', dayCount: 24 });
   const bar = chart.participants[4].bars[0];
   assert.equal(Math.round(bar.startMin), 0);
   assert.equal(Math.round(bar.endMin), 240);
   assert.ok(bar.widthPct > 0);
-  assert.equal(chart.totalMin, 14 * 24 * 60);
+  assert.equal(chart.totalMin, 24 * 24 * 60);
+  assert.equal(chart.days.at(-1).date, '2026-12-04');
+  assert.equal(chart.participants[4].bars.at(-1).takeoffDate, '2026-12-04');
   assert.equal(chart.hourPx, 8);
 });
 

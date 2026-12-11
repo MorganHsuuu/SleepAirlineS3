@@ -48,7 +48,7 @@ import {
 } from './src/lib/review/accounts';
 import { listRecentLiveFlights } from './src/lib/review/live-flights';
 import { getFlightByFlightId } from './src/lib/notion/flight-lookup';
-import { listTrackingFlights, normalizeGroupId, STUDY_DAY_COUNT, STUDY_START_DATE, TRACKING_TZ } from './src/lib/flight/tracking';
+import { listTrackingFlights, normalizeGroupId, trackingDayCount, STUDY_START_DATE, TRACKING_TZ } from './src/lib/flight/tracking';
 import { CITIES } from './src/data/cities';
 import { openAiApiKey } from './src/lib/ai/openai-env';
 import { generateBroadcastSpeech, TAKEOFF_SPEECH_SPEED } from './src/lib/ai/speech';
@@ -1007,7 +1007,7 @@ app.get('/api/tracking', async (req, res) => {
       groupId,
       timezone: TRACKING_TZ,
       startDate: STUDY_START_DATE,
-      dayCount: STUDY_DAY_COUNT,
+      dayCount: trackingDayCount(flights),
       flights,
     });
   } catch (err) {

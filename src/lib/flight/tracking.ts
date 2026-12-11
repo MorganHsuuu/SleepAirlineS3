@@ -6,7 +6,7 @@ import { getDashboardPropertyTypes } from '../notion/schema-introspect';
 
 export const TRACKING_TZ = 'Asia/Taipei';
 export const STUDY_START_DATE = '2026-11-11';
-export const STUDY_DAY_COUNT = 14;
+const MIN_STUDY_DAYS = 21;
 
 export const TERMINAL_001_ROSTER = [
   { passengerId: 'PAX-55437891114D2919', name: 'P1' },
@@ -60,6 +60,21 @@ function readAllPlainText(props: Record<string, unknown>, key: string): string {
 
 function studyStartIso(): string {
   return `${STUDY_START_DATE}T00:00:00+08:00`;
+}
+
+export function trackingDayCount(flights: TrackingFlight[]): number {
+  const startMs = Date.parse(studyStartIso());
+  const dayMs = 24 * 60 * 60 * 1000;
+  let days = MIN_STUDY_DAYS;
+  for (const flight of flights) {
+    for (const timestamp of [flight.takeoffTime, flight.landingTime]) {
+      if (!timestamp) continue;
+      const elapsedMs = Date.parse(timestamp) - startMs;
+      if (!Number.isFinite(elapsedMs)) continue;
+      days = Math.max(days, Math.floor(elapsedMs / dayMs) + 1);
+    }
+  }
+  return days;
 }
 
 function hoursSinceStudyStart(): number {

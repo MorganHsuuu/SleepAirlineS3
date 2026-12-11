@@ -24,7 +24,7 @@
         <span class="rule" aria-hidden="true"></span>
         <div>
           <p class="kicker"><svg class="plane" aria-hidden="true"><use href="#plane"/></svg>Sleep Airline S3 · Flight Log</p>
-          <h1>Reported Usage Patterns <span>From 11/11 · 14 Days</span></h1>
+          <h1>Reported Usage Patterns <span id="study-period"></span></h1>
           <p class="lede">Terminal <strong id="group-label">0001</strong> · D1 起算 · 每條航線從起飛連到降落，長度就是睡眠時長</p>
         </div>
       </div>
@@ -49,9 +49,9 @@
         <i class="fp-done"></i>
         <i class="fp-dot a"></i>
         <i class="fp-dot b"></i>
-        <span class="fp-plane"><svg class="plane"><use href="#plane"/></svg><em id="fp-day">DAY 1/14</em></span>
+        <span class="fp-plane"><svg class="plane"><use href="#plane"/></svg><em id="fp-day"></em></span>
       </span>
-      <span class="fp-end right"><b id="fp-end-key">D14</b><small id="fp-end">11/24</small></span>
+      <span class="fp-end right"><b id="fp-end-key"></b><small id="fp-end"></small></span>
     </div>
 
     <p class="status-line" id="status-line">讀取航班紀錄中…</p>
@@ -67,7 +67,7 @@
 
     <p class="scroll-hint">雙指縮放時間軸 · 單指左右滑 · 點航線看登機證</p>
     <div class="chart-shell">
-      <section class="chart" id="chart" aria-label="十四天睡眠時間軸"></section>
+      <section class="chart" id="chart" aria-label="睡眠時間軸"></section>
       <div class="zoom-tools">
         <button type="button" id="zoom-out" aria-label="縮小時間軸">−</button>
         <button type="button" id="zoom-in" aria-label="放大時間軸">+</button>
@@ -109,6 +109,6 @@
     </section>
   </div>
 
-  <script src="/tracking.js?v=22"></script>
+  <script src="/tracking.js?v=23"></script>
 </body>
 </html>

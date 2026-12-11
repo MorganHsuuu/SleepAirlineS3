@@ -1,7 +1,7 @@
 (function () {
   const TZ = 'Asia/Taipei';
   const DEFAULT_GROUP = '0001';
-  const DAY_COUNT = 14;
+  const DAY_COUNT = 21;
   const STUDY_START = '2026-11-11';
   const HOUR_PX = 8;
   const MIN_HOUR_PX = 4;
@@ -802,6 +802,7 @@
     set('fp-end-key', last.key);
     set('fp-end', last.short);
     set('fp-day', `DAY ${chart.dayNumber}/${chart.days.length}`);
+    set('study-period', `From ${first.short} · ${chart.days.length} Days`);
   }
 
   let lastChart = null;
@@ -829,6 +830,7 @@
       chart.hourPx = userHourPx;
       lastChart = chart;
       scroller.style.setProperty('--hour', `${chart.hourPx}px`);
+      scroller.setAttribute('aria-label', `${chart.days.length} 天睡眠時間軸`);
       scroller.innerHTML = renderChart(chart);
       document.getElementById('ledger-body').innerHTML = renderLedger(chart);
       renderFlightpath(chart);

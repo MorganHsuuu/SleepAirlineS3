@@ -150,7 +150,7 @@ h1 span { display: block; }
 button.ghost { cursor: pointer; font-family: inherit; }
 .ghost:hover { background: #f4f7f2; }
 
-/* ── Study flight path (D1 → D14 progress) ────────────── */
+/* ── Study flight path ────────────── */
 .flightpath {
   display: flex;
   align-items: center;
