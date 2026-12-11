@@ -151,6 +151,32 @@ test('sleep bars sit on a continuous timeline through the last reported day', ()
   assert.equal(chart.hourPx, 8);
 });
 
+test('hides only the specified P5 flight from the timeline', () => {
+  const overlappingFlight = flight({
+    flightId: 'FL-PAXF8C-MWUXY787',
+    takeoffTime: '2026-11-24T17:00:00Z',
+    landingTime: '2026-11-29T02:33:00Z',
+    sleepOpportunityMinutes: 6333.56,
+  });
+  const otherFlights = [
+    flight({
+      flightId: 'ordinary-flight',
+      takeoffTime: '2026-11-26T00:39:00Z',
+      landingTime: '2026-11-26T03:54:00Z',
+      sleepOpportunityMinutes: 195,
+    }),
+    { ...overlappingFlight, flightId: 'another-long-flight' },
+  ];
+  const chart = TrackingChart.buildChart([overlappingFlight, ...otherFlights], {
+    dayCount: 24,
+    now: new Date('2026-12-10T00:00:00Z'),
+  });
+  const participant = chart.participants[4];
+  assert.equal(participant.totalFlights, 3);
+  assert.deepEqual(Array.from(participant.bars, (event) => event.flightId), ['another-long-flight', 'ordinary-flight']);
+  assert.ok(participant.days.every((day) => day.allEvents.every((event) => event.flightId !== overlappingFlight.flightId)));
+});
+
 test('maps heading keys and country names for the boarding pass', () => {
   assert.equal(TrackingChart.headingLabel('eastbound'), '向東 090°');
   assert.equal(TrackingChart.headingLabel('northwest'), '西北 315°');

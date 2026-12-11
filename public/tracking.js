@@ -3,6 +3,8 @@
   const DEFAULT_GROUP = '0001';
   const DAY_COUNT = 21;
   const STUDY_START = '2026-11-11';
+  // This record overlaps four other P5 flights. Keep it in the flight summary.
+  const HIDDEN_TIMELINE_FLIGHT_ID = 'FL-PAXF8C-MWUXY787';
   const HOUR_PX = 8;
   const MIN_HOUR_PX = 4;
   const MAX_HOUR_PX = 28;
@@ -257,6 +259,7 @@
         .sort((a, b) => new Date(a.takeoffTime) - new Date(b.takeoffTime));
       const name = person.name || `P${index + 1}`;
       const allEvents = mine
+        .filter((flight) => flight.flightId !== HIDDEN_TIMELINE_FLIGHT_ID)
         .map((flight) => eventFromFlight(flight, tz, now, range))
         .filter((event) => event.inWindow);
       const byDate = new Map();
