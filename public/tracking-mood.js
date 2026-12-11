@@ -28,14 +28,12 @@
     });
   }
 
-  function renderMap(chart, journeys) {
+  function renderRows(chart, journeys) {
     const stamp = new Intl.DateTimeFormat('zh-TW', {
       timeZone: chart.timezone, month: 'numeric', day: 'numeric',
       hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
     });
-    const days = chart.days.map((day) => `<span>${day.short}</span>`).join('');
-    const guide = LEVELS.map((level, index) => `<i class="mood-guide" style="top:${Y(index)}%"></i>`).join('');
-    const rows = journeys.map(({ code, points }, tone) => {
+    return journeys.map(({ code, points }) => {
       const coordinates = points.map((point) => ({
         ...point, x: (point.minute / chart.totalMin) * 100, y: Y(point.level),
       }));
@@ -48,22 +46,16 @@
       const marks = coordinates.map((point) => {
         const { label } = LEVELS[point.level];
         const detail = `${code} · ${stamp.format(Date.parse(point.landingTime))} 降落 · ${label} ${point.score} 分`;
-        return `<button type="button" class="mood-point mood-level-${point.level}" style="left:${point.x}%;top:${point.y}%" aria-label="${detail}" title="${detail}"></button>`;
+        return `<button type="button" class="mood-point mood-level-${point.level}" style="left:${point.x}%;top:${point.y}%" aria-label="${detail}" title="${detail}"><span class="mood-score" aria-hidden="true">${label} ${point.score}</span></button>`;
       }).join('');
       const contents = points.length
         ? `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${curves}</svg>${marks}`
         : '<span class="mood-empty">這段期間沒有心情紀錄</span>';
-      return `<div class="mood-row lane tone-${tone % 6}">
-        <strong class="mood-stub">${code}</strong>
-        <div class="mood-plot">${guide}${contents}</div>
-      </div>`;
-    }).join('');
-    return `<div class="mood-axis">
-      <span class="mood-stub">PAX</span><div class="mood-days">${days}</div>
-    </div>${rows}`;
+      return `<div class="mood-plot" role="group" aria-label="${code} 降落心情">${contents}</div>`;
+    });
   }
 
-  window.TrackingMood = { buildJourneys, renderMap };
+  window.TrackingMood = { buildJourneys, renderRows };
   if (typeof document === 'undefined') return;
   const $ = (id) => document.getElementById(id);
   const section = $('mood-journey');
@@ -71,11 +63,12 @@
   const status = $('mood-status');
   const form = $('mood-login');
   const result = $('mood-result');
-  const map = $('mood-map');
+  const timeline = $('chart');
+  const detail = $('mood-detail');
   let chart;
   let readings;
   let sequence = 0;
-  let layoutKey = '';
+  let redraw;
 
   $('mood-scale').innerHTML = LEVELS.map(({ face, label, range }, index) =>
     `<li class="mood-level-${index}"><span aria-hidden="true">${face}</span>${label}<small>${range}</small></li>`
@@ -88,10 +81,15 @@
     status.textContent = count
       ? `${count} 筆降落心情 · ${chart.timezone === 'Asia/Taipei' ? '台北時間' : chart.timezone}`
       : '這段期間沒有可顯示的降落心情。';
-    map.style.setProperty('--mood-days', chart.days.length);
-    map.innerHTML = renderMap(chart, journeys);
-    result.hidden = !journeys.length;
-    $('mood-detail').textContent = '';
+    chart.moodRows = count ? renderRows(chart, journeys) : undefined;
+    result.hidden = !count;
+  }
+
+  function clearPlot() {
+    readings = undefined;
+    if (chart) chart.moodRows = undefined;
+    result.hidden = true;
+    detail.textContent = '';
   }
 
   async function load() {
@@ -100,13 +98,13 @@
     const groupId = chart.groupId;
     status.textContent = '讀取降落心情中…';
     form.hidden = true;
-    result.hidden = true;
-    readings = undefined;
     try {
       const response = await fetch(`${API}/tracking-moods?groupId=${encodeURIComponent(groupId)}`, { cache: 'no-store' });
       const payload = await response.json();
       if (request !== sequence) return;
       if (response.status === 401) {
+        clearPlot();
+        redraw?.();
         form.hidden = false;
         status.textContent = '使用 Extended 的研發者密碼查看心情。';
         return;
@@ -114,35 +112,37 @@
       if (!response.ok) throw new Error(payload.error || '暫時讀不到降落心情。');
       readings = payload.points;
       paint();
+      redraw?.();
     } catch (error) {
       if (request === sequence) status.textContent = error.message || '暫時讀不到降落心情。';
     }
   }
 
-  window.TrackingMood.setChart = (updated) => {
+  window.TrackingMood.setChart = (updated, render) => {
     const groupChanged = updated.groupId !== chart?.groupId;
     chart = updated;
-    const key = [chart.days.at(-1).date, ...chart.participants.map((person) =>
-      [person.code, person.bars.length, person.ticks.length].join(':')
-    )].join('|');
+    redraw = render;
     if (groupChanged) {
       sequence++;
-      readings = undefined;
-      result.hidden = true;
+      clearPlot();
       void load();
-    } else if (section.open && key !== layoutKey) paint();
-    layoutKey = key;
+    } else if (section.open) paint();
   };
   section.addEventListener('toggle', () => {
     if (section.open) void load();
+    else {
+      sequence++;
+      clearPlot();
+      redraw?.();
+    }
   });
   $('refresh-btn').addEventListener('click', load);
-  map.addEventListener('click', (event) => {
+  timeline.addEventListener('click', (event) => {
     const point = event.target.closest('.mood-point');
     if (!point) return;
-    map.querySelector('.mood-point.selected')?.classList.remove('selected');
+    timeline.querySelector('.mood-point.selected')?.classList.remove('selected');
     point.classList.add('selected');
-    $('mood-detail').textContent = point.getAttribute('aria-label');
+    detail.textContent = point.getAttribute('aria-label');
   });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();

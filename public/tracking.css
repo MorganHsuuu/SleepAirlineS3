@@ -514,7 +514,6 @@ button.ghost { cursor: pointer; font-family: inherit; }
   letter-spacing: -.05em;
 }
 .lane .track {
-  height: 88px;
   background:
     linear-gradient(90deg, rgba(23, 44, 53, .24) 0 3px, transparent 3px) 0 62px / 8px 1px repeat-x,
     repeating-linear-gradient(
@@ -529,6 +528,8 @@ button.ghost { cursor: pointer; font-family: inherit; }
       rgba(23, 44, 53, .2) calc(24 * var(--hour) - 1px) calc(24 * var(--hour))
     );
 }
+
+.flight-strip { position: relative; height: 88px; }
 
 /* Flight leg: takeoff dot ── line ── landing dot, labels above */
 .sleep-bar {
@@ -648,30 +649,27 @@ button.ghost { cursor: pointer; font-family: inherit; }
 
 /* ── Mood journey ─────────────────────────────────────── */
 .mood-journey {
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--card);
-  margin-top: 22px;
+  margin: 0 0 9px;
 }
 .mood-journey summary {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 15px 18px;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
   cursor: pointer;
   list-style: none;
 }
 .mood-journey summary::-webkit-details-marker { display: none; }
-.mood-journey summary::after { content: '+'; font: 500 18px/1 'IBM Plex Mono', monospace; }
+.mood-journey summary::after { content: '+'; font: 500 14px/1 'IBM Plex Mono', monospace; }
 .mood-journey[open] summary::after { content: '−'; }
-.mood-journey summary strong { font-size: 16px; }
-.mood-journey summary small {
-  margin-inline-start: 10px;
-  color: var(--muted);
-  font: 500 11px/1 'IBM Plex Mono', monospace;
-}
-.mood-content { padding: 0 16px 14px; }
-.mood-content .status-line { margin: 0 0 10px; }
+.mood-content { padding: 8px 0 0; }
+.mood-content .status-line { margin: 0 0 5px; }
 .mood-login:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; }
 .mood-login input {
   width: min(210px, 100%);
@@ -691,51 +689,22 @@ button.ghost { cursor: pointer; font-family: inherit; }
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
-  margin: 0 0 10px;
+  margin: 0 0 5px;
   padding: 0;
   list-style: none;
 }
 .mood-scale li { display: flex; align-items: center; gap: 5px; color: var(--mood-color); font-size: 12px; font-weight: 650; }
 .mood-scale li > span { font-size: 16px; }
 .mood-scale small { font: 11px/1 'IBM Plex Mono', monospace; }
-.mood-scroll {
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--axis);
-}
-.mood-map { min-width: calc(var(--mood-days, 21) * 42px + 60px); padding-right: 10px; }
-.mood-axis, .mood-row.lane { display: grid; grid-template-columns: 48px minmax(0, 1fr); }
-.mood-axis { align-items: stretch; }
-.mood-row.lane { min-width: 0; margin: 0; border-top: 1px solid var(--line); border-radius: 0; }
-.mood-stub {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  background: var(--row, var(--axis));
-  color: var(--ink);
-  font: 700 16px/1 Fraunces, serif;
-}
-.mood-axis .mood-stub { font: 500 9px/1 'IBM Plex Mono', monospace; letter-spacing: .12em; }
-.mood-days {
-  display: grid;
-  grid-template-columns: repeat(var(--mood-days, 21), minmax(0, 1fr));
-  padding-block: 10px;
-  text-align: center;
-  color: var(--muted);
-  font: 500 10px/1 'IBM Plex Mono', monospace;
-}
 .mood-plot {
   position: relative;
-  height: 92px;
-  background-image: linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size: calc(100% / var(--mood-days, 21)) 100%;
+  height: 58px;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat,
+    rgba(255, 253, 247, .30);
+  box-shadow: inset 0 1px 0 var(--line);
 }
-.mood-guide { position: absolute; inset-inline: 0; border-top: 1px solid var(--line); pointer-events: none; }
 .mood-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.mood-plot path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .65; }
+.mood-plot path { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .65; }
 .mood-plot .mood-gap { stroke-dasharray: 3 4; opacity: .40; }
 .mood-point {
   position: absolute;
@@ -749,11 +718,29 @@ button.ghost { cursor: pointer; font-family: inherit; }
   background: none;
   cursor: pointer;
 }
-.mood-point::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--mood-color); outline: 2px solid var(--card); }
-.mood-point:is(:hover, :focus-visible, .selected)::before { width: 12px; height: 12px; }
+.mood-point::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--mood-color); outline: 2px solid var(--card); }
+.mood-point:is(:hover, :focus-visible, .selected)::before { width: 10px; height: 10px; }
 .mood-point:is(:hover, :focus-visible, .selected) { z-index: 1; }
+.mood-score {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: calc(50% + 9px);
+  transform: translateY(-50%);
+  white-space: nowrap;
+  padding: 3px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--mood-color);
+  font-size: 10px;
+  font-weight: 650;
+  pointer-events: none;
+}
+.mood-point:is(:focus-visible, .selected) .mood-score { display: block; }
 .mood-empty { position: absolute; left: 12px; top: 40%; color: #4c5e63; font-size: 11px; }
-.mood-detail { display: block; min-height: 1.45em; margin-top: 6px; color: var(--ink); font-size: 12px; }
+.mood-detail { display: block; margin-bottom: 6px; color: var(--ink); font-size: 12px; }
+.mood-detail:empty { display: none; }
 
 /* ── Ledger ───────────────────────────────────────────── */
 .ledger { margin-top: 38px; }

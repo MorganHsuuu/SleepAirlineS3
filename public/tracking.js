@@ -415,7 +415,9 @@
           <span class="pid">${escapeHtml(person.code)}</span>
         </div>
         <div class="track" style="width:${trackWidth}px">
-          ${nowLine}${ticks}${bars}
+          ${nowLine}
+          <div class="flight-strip">${ticks}${bars}</div>
+          ${chart.moodRows?.[index] || ''}
         </div>
       </article>`;
     }).join('');
@@ -812,6 +814,14 @@
   let chartGestures = null;
   let hasView = false;
 
+  function renderTrackingView(scroller, chart) {
+    const scroll = scroller.scrollLeft;
+    const timeline = chart.moodRows ? '航班與心情時間軸' : '睡眠時間軸';
+    scroller.setAttribute('aria-label', `${chart.days.length} 天${timeline}`);
+    scroller.innerHTML = renderChart(chart);
+    scroller.scrollLeft = scroll;
+  }
+
   async function refresh() {
     const dialog = document.getElementById('flight-detail');
     if (dialog?.open) return;
@@ -832,11 +842,10 @@
       chart.hourPx = userHourPx;
       lastChart = chart;
       scroller.style.setProperty('--hour', `${chart.hourPx}px`);
-      scroller.setAttribute('aria-label', `${chart.days.length} 天睡眠時間軸`);
-      scroller.innerHTML = renderChart(chart);
+      window.TrackingMood?.setChart(chart, () => renderTrackingView(scroller, lastChart));
+      renderTrackingView(scroller, chart);
       document.getElementById('ledger-body').innerHTML = renderLedger(chart);
       renderFlightpath(chart);
-      window.TrackingMood?.setChart(chart);
       if (keepHours != null) scroller.scrollLeft = keepHours * chart.hourPx;
       else scrollToNow(scroller, chart);
       hasView = true;

@@ -196,7 +196,8 @@ test('plots five mood levels by landing time and leaves gaps in the survey', () 
   assert.deepEqual(Array.from(points, (point) => point.level), [4, 3, 2, 1, 0]);
   assert.equal(points[0].minute, 1440 + 8 * 60);
   assert.ok(journeys.slice(0, 4).every((journey) => !journey.points.length));
-  const html = TrackingMood.renderMap(chart, journeys);
+  const html = TrackingMood.renderRows(chart, journeys)[4];
+  assert.match(html, /aria-label="P5 降落心情"/);
   assert.equal((html.match(/class="mood-gap"/g) || []).length, 4);
   assert.match(html, /難過 0 分/);
 });
