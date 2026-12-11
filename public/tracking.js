@@ -410,7 +410,6 @@
         <div class="who">
           <small>PAX</small>
           <span class="pid">${escapeHtml(person.code)}</span>
-          <em>${escapeHtml(person.pattern.zh)}</em>
         </div>
         <div class="track" style="width:${trackWidth}px">
           ${nowLine}${ticks}${bars}

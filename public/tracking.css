@@ -513,19 +513,6 @@ button.ghost { cursor: pointer; font-family: inherit; }
   font: 720 25px/1 Fraunces, serif;
   letter-spacing: -.05em;
 }
-.who em {
-  display: block;
-  margin-top: 6px;
-  color: #3f5c66;
-  font-style: normal;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: .02em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .lane .track {
   height: 88px;
   background:
@@ -1064,7 +1051,6 @@ td:nth-child(n+2) { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
   .mast-tools { justify-content: flex-start; }
   .who-label, .who { width: 68px; }
   .who .pid { font-size: 21px; }
-  .who em { display: none; }
   .chart { border-radius: 12px; }
 }
 @media (max-width: 460px) {
