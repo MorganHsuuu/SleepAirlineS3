@@ -9,6 +9,8 @@ const sandbox = { window: {}, document: undefined };
 vm.createContext(sandbox);
 vm.runInContext(source, sandbox);
 const TrackingChart = sandbox.window.TrackingChart;
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/tracking-mood.js'), 'utf8'), sandbox);
+const TrackingMood = sandbox.window.TrackingMood;
 
 function flight(overrides) {
   return {
@@ -175,6 +177,28 @@ test('hides only the specified P5 flight from the timeline', () => {
   assert.equal(participant.totalFlights, 3);
   assert.deepEqual(Array.from(participant.bars, (event) => event.flightId), ['another-long-flight', 'ordinary-flight']);
   assert.ok(participant.days.every((day) => day.allEvents.every((event) => event.flightId !== overlappingFlight.flightId)));
+});
+
+test('plots five mood levels by landing time and leaves gaps in the survey', () => {
+  const scores = [100, 60, 40, 20, 0, null, 101];
+  const flights = scores.map((score, index) => {
+    const date = `2026-11-${12 + index * 2}`;
+    return flight({
+      flightId: `mood-${index}`,
+      takeoffTime: `${date}T00:00:00+08:00`,
+      landingTime: `${date}T08:00:00+08:00`,
+    });
+  });
+  const chart = TrackingChart.buildChart(flights, { now: new Date('2026-12-10T00:00:00Z') });
+  const readings = flights.map((item, index) => ({ ...item, score: scores[index] }));
+  const journeys = TrackingMood.buildJourneys(chart, readings.reverse());
+  const points = journeys[4].points;
+  assert.deepEqual(Array.from(points, (point) => point.level), [4, 3, 2, 1, 0]);
+  assert.equal(points[0].minute, 1440 + 8 * 60);
+  assert.ok(journeys.slice(0, 4).every((journey) => !journey.points.length));
+  const html = TrackingMood.renderMap(chart, journeys);
+  assert.equal((html.match(/class="mood-gap"/g) || []).length, 4);
+  assert.match(html, /難過 0 分/);
 });
 
 test('maps heading keys and country names for the boarding pass', () => {

@@ -3,6 +3,7 @@ import { Router, type Request, type Response } from 'express';
 import { CITIES } from '../../data/cities';
 import { openAiApiKey } from '../ai/openai-env';
 import { loadPreviousArrivalStory } from '../flight/arrival-story';
+import { listTrackingFlights, normalizeGroupId } from '../flight/tracking';
 import { getNotionClient, isNotionConfigured, readFirstFileUrl } from '../notion/client';
 import { getArchivedLandingScenery } from '../notion/landscape-images';
 import { parseFlight } from '../notion/flights';
@@ -304,6 +305,21 @@ router.post('/researcher/session',(req,res) => {
   }
   setSession(res,{passengerId:'',alias:'',researcher:researcherStamp()});
   return res.json({ok:true});
+});
+router.get('/researcher/tracking-moods', async (req, res) => {
+  if (!readSession(req)?.researcher) return res.status(401).json({ error: '請先登入研發者入口。' });
+  try {
+    const groupId = normalizeGroupId(String(req.query.groupId || '0001'));
+    const flights = await listTrackingFlights(groupId, { includeMood: true });
+    const points = flights.flatMap(({ flightId, passengerId, status, landingTime, moodAfter }) =>
+      status === 'landed' && landingTime && typeof moodAfter === 'number' && moodAfter >= 0 && moodAfter <= 100
+        ? [{ flightId, passengerId, landingTime, score: moodAfter }]
+        : []
+    );
+    return res.json({ points });
+  } catch {
+    return res.status(502).json({ error: '暫時讀不到降落心情。' });
+  }
 });
 router.get('/researcher/passengers',async (req,res) => {
   if (!readSession(req)?.researcher) return res.status(401).json({error:'請先登入研發者入口。'});

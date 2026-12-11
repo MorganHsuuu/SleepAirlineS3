@@ -26,6 +26,7 @@ export type TrackingFlight = {
   landingTime: string | null;
   sleepOpportunityMinutes: number | null;
   flightDurationMinutes: number | null;
+  moodAfter?: number | null;
   relatedPassenger: string | null;
   departureLocation: string;
   arrivalLocation: string | null;
@@ -82,7 +83,7 @@ function hoursSinceStudyStart(): number {
   return Math.max(24, Math.ceil((Date.now() - start) / 3600000) + 24);
 }
 
-function toTrackingFlight(flight: Flight, props?: Record<string, unknown>): TrackingFlight {
+function toTrackingFlight(flight: Flight, props: Record<string, unknown> | undefined, includeMood: boolean): TrackingFlight {
   return {
     flightId: flight.flightId,
     passengerId: flight.passengerId,
@@ -93,6 +94,7 @@ function toTrackingFlight(flight: Flight, props?: Record<string, unknown>): Trac
     landingTime: flight.landingTime,
     sleepOpportunityMinutes: flight.sleepOpportunityMinutes ?? null,
     flightDurationMinutes: flight.flightDurationMinutes,
+    ...(includeMood ? { moodAfter: flight.moodAfter ?? null } : {}),
     relatedPassenger: null,
     departureLocation: flight.departureLocation || '',
     arrivalLocation: flight.arrivalLocation,
@@ -105,12 +107,13 @@ function toTrackingFlight(flight: Flight, props?: Record<string, unknown>): Trac
   };
 }
 
-export async function listTrackingFlights(groupId: string): Promise<TrackingFlight[]> {
+export async function listTrackingFlights(groupId: string, options?: { includeMood: boolean }): Promise<TrackingFlight[]> {
   const gid = normalizeGroupId(groupId);
   const since = studyStartIso();
+  const includeMood = options?.includeMood === true;
   if (!isNotionConfigured()) {
     const flights = await getGroupFlights(gid, hoursSinceStudyStart());
-    return flights.map((flight) => toTrackingFlight(flight));
+    return flights.map((flight) => toTrackingFlight(flight, undefined, includeMood));
   }
 
   const client = getNotionClient();
@@ -139,7 +142,7 @@ export async function listTrackingFlights(groupId: string): Promise<TrackingFlig
       const record = page as unknown as Record<string, unknown>;
       const flight = parseFlight(record);
       if (flight.status === 'in_flight' || flight.status === 'landed') {
-        flights.push(toTrackingFlight(flight, record.properties as Record<string, unknown>));
+        flights.push(toTrackingFlight(flight, record.properties as Record<string, unknown>, includeMood));
       }
     }
     cursor = result.has_more && result.next_cursor ? result.next_cursor : undefined;

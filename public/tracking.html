@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,720&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/tracking.css?v=23">
+  <link rel="stylesheet" href="/tracking.css?v=24">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -74,6 +74,28 @@
       </div>
     </div>
 
+    <details class="mood-journey" id="mood-journey">
+      <summary>
+        <span><strong>心情旅程圖</strong><small>Mood Journey Map</small></span>
+      </summary>
+      <div class="mood-content">
+        <p id="mood-status" class="status-line" role="status"></p>
+        <form id="mood-login" class="mood-login" hidden>
+          <label for="mood-password">研發者密碼</label>
+          <input id="mood-password" type="password" autocomplete="current-password" required maxlength="128">
+          <button class="ghost" type="submit">登入</button>
+        </form>
+        <div id="mood-result" hidden>
+          <ul class="mood-scale" id="mood-scale" aria-label="心情分數對照"></ul>
+          <p class="scroll-hint">按降落時間排列 · 虛線跨過沒有紀錄的日期 · 點圓點看分數</p>
+          <div class="mood-scroll" tabindex="0" aria-label="各乘客的心情曲線，可左右捲動">
+            <div id="mood-map" class="mood-map"></div>
+          </div>
+          <output id="mood-detail" class="mood-detail" aria-live="polite"></output>
+        </div>
+      </div>
+    </details>
+
     <dialog id="flight-detail" class="detail-dialog">
       <div class="detail-top">
         <div>
@@ -109,6 +131,7 @@
     </section>
   </div>
 
-  <script src="/tracking.js?v=25"></script>
+  <script src="/tracking-mood.js?v=1"></script>
+  <script src="/tracking.js?v=26"></script>
 </body>
 </html>

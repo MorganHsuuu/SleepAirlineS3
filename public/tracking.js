@@ -836,6 +836,7 @@
       scroller.innerHTML = renderChart(chart);
       document.getElementById('ledger-body').innerHTML = renderLedger(chart);
       renderFlightpath(chart);
+      window.TrackingMood?.setChart(chart);
       if (keepHours != null) scroller.scrollLeft = keepHours * chart.hourPx;
       else scrollToNow(scroller, chart);
       hasView = true;
