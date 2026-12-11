@@ -1,5 +1,5 @@
 import type { Flight } from '../../types';
-import { getNotionClient, isNotionConfigured } from '../notion/client';
+import { getNotionClient, isNotionConfigured, readFirstFileUrl } from '../notion/client';
 import { resolveDashboardDbId } from '../notion/ensure-dashboard';
 import { getGroupFlights, parseFlight } from '../notion/flights';
 import { getDashboardPropertyTypes } from '../notion/schema-introspect';
@@ -27,6 +27,8 @@ export type TrackingFlight = {
   sleepOpportunityMinutes: number | null;
   flightDurationMinutes: number | null;
   moodAfter?: number | null;
+  arrivalPhoto?: string;
+  arrivalNote?: string;
   relatedPassenger: string | null;
   departureLocation: string;
   arrivalLocation: string | null;
@@ -83,7 +85,8 @@ function hoursSinceStudyStart(): number {
   return Math.max(24, Math.ceil((Date.now() - start) / 3600000) + 24);
 }
 
-function toTrackingFlight(flight: Flight, props: Record<string, unknown> | undefined, includeMood: boolean): TrackingFlight {
+function toTrackingFlight(flight: Flight, props: Record<string, unknown> | undefined, includeResearchDetails: boolean): TrackingFlight {
+  const immigrationNote = props ? readAllPlainText(props, 'Immigration Note') : '';
   return {
     flightId: flight.flightId,
     passengerId: flight.passengerId,
@@ -94,26 +97,30 @@ function toTrackingFlight(flight: Flight, props: Record<string, unknown> | undef
     landingTime: flight.landingTime,
     sleepOpportunityMinutes: flight.sleepOpportunityMinutes ?? null,
     flightDurationMinutes: flight.flightDurationMinutes,
-    ...(includeMood ? { moodAfter: flight.moodAfter ?? null } : {}),
+    ...(includeResearchDetails ? {
+      moodAfter: flight.moodAfter ?? null,
+      arrivalPhoto: props ? readFirstFileUrl(props, 'Files & media') : '',
+      arrivalNote: immigrationNote || (props ? readAllPlainText(props, 'Text memo') : '') || flight.textMemo || '',
+    } : {}),
     relatedPassenger: null,
     departureLocation: flight.departureLocation || '',
     arrivalLocation: flight.arrivalLocation,
     departureAirport: props ? readAllPlainText(props, 'Departure Airport Code') : '',
     arrivalAirport: props ? readAllPlainText(props, 'Arrival Airport Code') : '',
-    immigrationNote: props ? readAllPlainText(props, 'Immigration Note') : '',
+    immigrationNote,
     routeDirection: flight.routeDirection || '',
     takeoffBroadcast: (props ? readAllPlainText(props, 'Takeoff Broadcast') : '') || flight.takeoffBroadcast || '',
     captainBroadcast: (props ? readAllPlainText(props, 'Captain Broadcast') : '') || flight.captainBroadcast || '',
   };
 }
 
-export async function listTrackingFlights(groupId: string, options?: { includeMood: boolean }): Promise<TrackingFlight[]> {
+export async function listTrackingFlights(groupId: string, options?: { includeResearchDetails: boolean }): Promise<TrackingFlight[]> {
   const gid = normalizeGroupId(groupId);
   const since = studyStartIso();
-  const includeMood = options?.includeMood === true;
+  const includeResearchDetails = options?.includeResearchDetails === true;
   if (!isNotionConfigured()) {
     const flights = await getGroupFlights(gid, hoursSinceStudyStart());
-    return flights.map((flight) => toTrackingFlight(flight, undefined, includeMood));
+    return flights.map((flight) => toTrackingFlight(flight, undefined, includeResearchDetails));
   }
 
   const client = getNotionClient();
@@ -142,7 +149,7 @@ export async function listTrackingFlights(groupId: string, options?: { includeMo
       const record = page as unknown as Record<string, unknown>;
       const flight = parseFlight(record);
       if (flight.status === 'in_flight' || flight.status === 'landed') {
-        flights.push(toTrackingFlight(flight, record.properties as Record<string, unknown>, includeMood));
+        flights.push(toTrackingFlight(flight, record.properties as Record<string, unknown>, includeResearchDetails));
       }
     }
     cursor = result.has_more && result.next_cursor ? result.next_cursor : undefined;

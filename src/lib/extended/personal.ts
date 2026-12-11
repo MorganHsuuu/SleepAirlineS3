@@ -306,19 +306,26 @@ router.post('/researcher/session',(req,res) => {
   setSession(res,{passengerId:'',alias:'',researcher:researcherStamp()});
   return res.json({ok:true});
 });
-router.get('/researcher/tracking-moods', async (req, res) => {
+router.get(['/researcher/tracking-moods', '/researcher/tracking-arrivals'], async (req, res) => {
   if (!readSession(req)?.researcher) return res.status(401).json({ error: '請先登入研發者入口。' });
   try {
     const groupId = normalizeGroupId(String(req.query.groupId || '0001'));
-    const flights = await listTrackingFlights(groupId, { includeMood: true });
-    const points = flights.flatMap(({ flightId, passengerId, status, landingTime, moodAfter }) =>
-      status === 'landed' && landingTime && typeof moodAfter === 'number' && moodAfter >= 0 && moodAfter <= 100
-        ? [{ flightId, passengerId, landingTime, score: moodAfter }]
-        : []
+    const flights = await listTrackingFlights(groupId, { includeResearchDetails: true });
+    const arrivals = flights.flatMap(({ flightId, passengerId, status, landingTime, moodAfter, arrivalPhoto, arrivalNote }) =>
+      status === 'landed' && landingTime ? [{
+        flightId, passengerId, landingTime, score: moodAfter ?? null,
+        photo: arrivalPhoto || '', note: arrivalNote || '',
+      }] : []
     );
-    return res.json({ points });
+    if (req.path.endsWith('/tracking-moods')) {
+      const points = arrivals.flatMap(({ flightId, passengerId, landingTime, score }) =>
+        typeof score === 'number' && score >= 0 && score <= 100 ? [{ flightId, passengerId, landingTime, score }] : []
+      );
+      return res.json({ points });
+    }
+    return res.json({ arrivals });
   } catch {
-    return res.status(502).json({ error: '暫時讀不到降落心情。' });
+    return res.status(502).json({ error: '暫時讀不到降落紀錄。' });
   }
 });
 router.get('/researcher/passengers',async (req,res) => {

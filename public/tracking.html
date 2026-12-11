@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,720&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/tracking.css?v=25">
+  <link rel="stylesheet" href="/tracking.css?v=26">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -67,22 +67,20 @@
 
     <p class="scroll-hint">雙指縮放時間軸 · 單指左右滑 · 點航線看登機證</p>
 
-    <details class="mood-journey" id="mood-journey">
-      <summary>心情旅程圖</summary>
-      <div class="mood-content">
-        <p id="mood-status" class="status-line" role="status"></p>
-        <form id="mood-login" class="mood-login" hidden>
-          <label for="mood-password">研發者密碼</label>
-          <input id="mood-password" type="password" autocomplete="current-password" required maxlength="128">
-          <button class="ghost" type="submit">登入</button>
-        </form>
-        <div id="mood-result" hidden>
-          <ul class="mood-scale" id="mood-scale" aria-label="心情分數對照"></ul>
-          <p class="scroll-hint">下方細線是心情 · 虛線跨過沒有紀錄的日期 · 點圓點看分數</p>
-          <output id="mood-detail" class="mood-detail" aria-live="polite"></output>
-        </div>
+    <section class="tracking-filters" id="mood-journey" aria-label="追蹤頁顯示選項">
+      <a id="tracking-researcher-link" class="ghost" href="/extend" target="_blank" rel="noopener" hidden>到 Extended 登入研發者</a>
+      <fieldset id="tracking-filters" class="tracking-options" aria-label="顯示內容" hidden>
+        <label><input type="checkbox" id="filter-mood" checked>心情曲線</label>
+        <label><input type="checkbox" id="filter-photos" checked>降落照片</label>
+        <label><input type="checkbox" id="filter-notes" checked>降落筆記</label>
+      </fieldset>
+      <p id="tracking-research-status" class="status-line" role="status" hidden></p>
+      <div id="mood-result" hidden>
+        <ul class="mood-scale" id="mood-scale" aria-label="心情分數對照"></ul>
+        <p class="scroll-hint">表情對齊降落時間 · 虛線跨過沒有紀錄的日期 · 點表情看分數</p>
+        <output id="mood-detail" class="mood-detail" aria-live="polite"></output>
       </div>
-    </details>
+    </section>
     <div class="chart-shell">
       <section class="chart" id="chart" aria-label="睡眠時間軸"></section>
       <div class="zoom-tools">
@@ -90,6 +88,15 @@
         <button type="button" id="zoom-in" aria-label="放大時間軸">+</button>
       </div>
     </div>
+
+    <section id="arrival-gallery" class="arrival-gallery" aria-labelledby="arrival-gallery-title" hidden>
+      <div class="arrival-header">
+        <h2 id="arrival-gallery-title">降落紀錄</h2>
+        <p id="arrival-count" role="status"></p>
+      </div>
+      <div id="arrival-cards" class="arrival-cards"></div>
+      <button type="button" id="arrival-more" class="ghost" hidden>顯示更早的降落</button>
+    </section>
 
     <dialog id="flight-detail" class="detail-dialog">
       <div class="detail-top">
@@ -126,7 +133,7 @@
     </section>
   </div>
 
-  <script src="/tracking-mood.js?v=2"></script>
+  <script src="/tracking-mood.js?v=3"></script>
   <script src="/tracking.js?v=27"></script>
 </body>
 </html>

@@ -7,8 +7,16 @@
     { face: '😄', label: '大笑', range: '80–100' },
   ];
   const MINUTES_PER_DAY = 1440;
-  const Y = (level) => 86 - level * 18;
+  const Y = (level) => 83 - level * 16.5;
   const API = '/api/extended/personal/researcher';
+  const CARD_PAGE_SIZE = 8;
+
+  function dateStamp(timezone) {
+    return new Intl.DateTimeFormat('zh-TW', {
+      timeZone: timezone, month: 'numeric', day: 'numeric',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    });
+  }
 
   function buildJourneys(chart, readings) {
     const start = Date.parse(`${chart.days[0].date}T00:00:00+08:00`);
@@ -29,10 +37,7 @@
   }
 
   function renderRows(chart, journeys) {
-    const stamp = new Intl.DateTimeFormat('zh-TW', {
-      timeZone: chart.timezone, month: 'numeric', day: 'numeric',
-      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-    });
+    const stamp = dateStamp(chart.timezone);
     return journeys.map(({ code, points }) => {
       const coordinates = points.map((point) => ({
         ...point, x: (point.minute / chart.totalMin) * 100, y: Y(point.level),
@@ -44,9 +49,9 @@
         return `<path d="M${prev.x * 10} ${prev.y} C${midpoint} ${prev.y} ${midpoint} ${next.y} ${next.x * 10} ${next.y}"${gap ? ' class="mood-gap"' : ''}/>`;
       }).join('');
       const marks = coordinates.map((point) => {
-        const { label } = LEVELS[point.level];
+        const { label, face } = LEVELS[point.level];
         const detail = `${code} · ${stamp.format(Date.parse(point.landingTime))} 降落 · ${label} ${point.score} 分`;
-        return `<button type="button" class="mood-point mood-level-${point.level}" style="left:${point.x}%;top:${point.y}%" aria-label="${detail}" title="${detail}"><span class="mood-score" aria-hidden="true">${label} ${point.score}</span></button>`;
+        return `<button type="button" class="mood-point mood-level-${point.level}" style="left:${point.x}%;top:${point.y}%" aria-label="${detail}" title="${detail}"><span class="mood-face" aria-hidden="true">${face}</span><span class="mood-score" aria-hidden="true">${label} ${point.score}</span></button>`;
       }).join('');
       const contents = points.length
         ? `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${curves}</svg>${marks}`
@@ -58,83 +63,179 @@
   window.TrackingMood = { buildJourneys, renderRows };
   if (typeof document === 'undefined') return;
   const $ = (id) => document.getElementById(id);
-  const section = $('mood-journey');
-  if (!section) return;
-  const status = $('mood-status');
-  const form = $('mood-login');
-  const result = $('mood-result');
+  if (!$('mood-journey')) return;
+  const status = $('tracking-research-status');
+  const filters = $('tracking-filters');
+  const signIn = $('tracking-researcher-link');
+  const mood = $('filter-mood');
+  const photos = $('filter-photos');
+  const notes = $('filter-notes');
+  const moodResult = $('mood-result');
   const timeline = $('chart');
   const detail = $('mood-detail');
+  const gallery = $('arrival-gallery');
+  const cards = $('arrival-cards');
+  const more = $('arrival-more');
   let chart;
-  let readings;
+  let arrivals;
   let sequence = 0;
   let redraw;
+  let cardLimit = CARD_PAGE_SIZE;
 
   $('mood-scale').innerHTML = LEVELS.map(({ face, label, range }, index) =>
     `<li class="mood-level-${index}"><span aria-hidden="true">${face}</span>${label}<small>${range}</small></li>`
   ).reverse().join('');
 
-  function paint() {
-    if (!readings || !chart) return;
-    const journeys = buildJourneys(chart, readings);
+  function paintMood() {
+    if (!arrivals || !chart || !mood.checked) {
+      if (chart) chart.moodRows = undefined;
+      moodResult.hidden = true;
+      detail.textContent = '';
+      return;
+    }
+    const journeys = buildJourneys(chart, arrivals);
     const count = journeys.reduce((sum, row) => sum + row.points.length, 0);
-    status.textContent = count
-      ? `${count} 筆降落心情 · ${chart.timezone === 'Asia/Taipei' ? '台北時間' : chart.timezone}`
-      : '這段期間沒有可顯示的降落心情。';
     chart.moodRows = count ? renderRows(chart, journeys) : undefined;
-    result.hidden = !count;
+    moodResult.hidden = !count;
   }
 
-  function clearPlot() {
-    readings = undefined;
-    if (chart) chart.moodRows = undefined;
-    result.hidden = true;
-    detail.textContent = '';
+  function createCard({ code, arrival, event, time }, stamp) {
+    const card = document.createElement('article');
+    card.className = 'arrival-card';
+    const heading = document.createElement('header');
+    const passenger = document.createElement('strong');
+    passenger.textContent = code;
+    const when = document.createElement('time');
+    when.dateTime = arrival.landingTime;
+    when.textContent = stamp.format(time) + ' 降落';
+    heading.append(passenger, when);
+    if (event.arrivalLocation) {
+      const place = document.createElement('span');
+      place.textContent = event.arrivalLocation;
+      heading.append(place);
+    }
+    card.append(heading);
+    if (photos.checked) {
+      const frame = document.createElement('figure');
+      const image = document.createElement('img');
+      const fallback = `/api/scenery-image?flightId=${encodeURIComponent(arrival.flightId)}`;
+      const direct = /^https:\/\//i.test(arrival.photo || '');
+      let triedFallback = !direct;
+      image.loading = 'lazy';
+      image.decoding = 'async';
+      image.referrerPolicy = 'no-referrer';
+      image.alt = event.arrivalLocation ? `${event.arrivalLocation}的降落風景` : '降落風景';
+      image.onerror = () => {
+        if (!triedFallback) {
+          triedFallback = true;
+          image.src = fallback;
+          return;
+        }
+        const missing = document.createElement('figcaption');
+        missing.textContent = '照片暫時無法顯示';
+        frame.replaceChildren(missing);
+      };
+      image.src = direct ? arrival.photo : fallback;
+      frame.append(image);
+      card.append(frame);
+    }
+    if (notes.checked && arrival.note) {
+      const note = document.createElement('blockquote');
+      note.textContent = arrival.note;
+      card.append(note);
+    }
+    return card;
+  }
+
+  function paintGallery(append = false) {
+    gallery.hidden = !arrivals || (!photos.checked && !notes.checked);
+    if (gallery.hidden) {
+      cards.replaceChildren();
+      return;
+    }
+    const byFlight = new Map(arrivals.map((arrival) => [arrival.flightId, arrival]));
+    const items = chart.participants.flatMap((person) =>
+      [...person.bars, ...person.ticks].flatMap((event) => {
+        const arrival = byFlight.get(event.flightId);
+        if (!arrival || arrival.passengerId !== person.passengerId || (!photos.checked && !arrival.note)) return [];
+        const time = Date.parse(arrival.landingTime);
+        return Number.isFinite(time) ? [{ code: person.code, arrival, event, time }] : [];
+      })
+    ).sort((a, b) => b.time - a.time);
+    const stamp = dateStamp(chart.timezone);
+    const visible = items.slice(append ? cards.childElementCount : 0, cardLimit)
+      .map((item) => createCard(item, stamp));
+    if (append) cards.append(...visible);
+    else cards.replaceChildren(...visible);
+    $('arrival-count').textContent = items.length
+      ? `最新 ${Math.min(cardLimit, items.length)}／${items.length} 筆 · 台北時間`
+      : '這段期間沒有符合篩選條件的紀錄。';
+    more.hidden = items.length <= cardLimit;
   }
 
   async function load() {
-    if (!chart || !section.open) return;
+    if (!chart) return;
     const request = ++sequence;
     const groupId = chart.groupId;
-    status.textContent = '讀取降落心情中…';
-    form.hidden = true;
     try {
-      const response = await fetch(`${API}/tracking-moods?groupId=${encodeURIComponent(groupId)}`, { cache: 'no-store' });
+      const response = await fetch(`${API}/tracking-arrivals?groupId=${encodeURIComponent(groupId)}`, { cache: 'no-store' });
       const payload = await response.json();
       if (request !== sequence) return;
+      status.hidden = true;
       if (response.status === 401) {
-        clearPlot();
+        arrivals = undefined;
+        filters.hidden = true;
+        signIn.hidden = false;
+        paintMood();
+        paintGallery();
         redraw?.();
-        form.hidden = false;
-        status.textContent = '使用 Extended 的研發者密碼查看心情。';
         return;
       }
-      if (!response.ok) throw new Error(payload.error || '暫時讀不到降落心情。');
-      readings = payload.points;
-      paint();
+      if (!response.ok) throw new Error(payload.error || '暫時讀不到降落紀錄。');
+      arrivals = payload.arrivals;
+      signIn.hidden = true;
+      filters.hidden = false;
+      paintMood();
+      paintGallery();
       redraw?.();
     } catch (error) {
-      if (request === sequence) status.textContent = error.message || '暫時讀不到降落心情。';
+      if (request !== sequence) return;
+      status.textContent = error.message || '暫時讀不到降落紀錄。';
+      status.hidden = false;
     }
   }
 
   window.TrackingMood.setChart = (updated, render) => {
     const groupChanged = updated.groupId !== chart?.groupId;
+    const rosterChanged = updated.participants.length !== chart?.participants.length;
     chart = updated;
     redraw = render;
     if (groupChanged) {
-      sequence++;
-      clearPlot();
+      cardLimit = CARD_PAGE_SIZE;
+      arrivals = undefined;
+      filters.hidden = true;
+      paintMood();
+      paintGallery();
       void load();
-    } else if (section.open) paint();
-  };
-  section.addEventListener('toggle', () => {
-    if (section.open) void load();
-    else {
-      sequence++;
-      clearPlot();
-      redraw?.();
+    } else {
+      paintMood();
+      if (rosterChanged) paintGallery();
     }
+  };
+  mood.addEventListener('change', () => {
+    paintMood();
+    redraw?.();
+  });
+  [photos, notes].forEach((filter) => filter.addEventListener('change', () => {
+    cardLimit = CARD_PAGE_SIZE;
+    paintGallery();
+  }));
+  more.addEventListener('click', () => {
+    cardLimit += CARD_PAGE_SIZE;
+    paintGallery(true);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void load();
   });
   $('refresh-btn').addEventListener('click', load);
   timeline.addEventListener('click', (event) => {
@@ -143,28 +244,5 @@
     timeline.querySelector('.mood-point.selected')?.classList.remove('selected');
     point.classList.add('selected');
     detail.textContent = point.getAttribute('aria-label');
-  });
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    const password = $('mood-password');
-    const submit = form.querySelector('button');
-    submit.disabled = true;
-    const body = JSON.stringify({ password: password.value });
-    password.value = '';
-    status.textContent = '登入中…';
-    try {
-      const response = await fetch(`${API}/session`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
-      });
-      if (!response.ok) {
-        const payload = await response.json();
-        throw new Error(payload.error || '無法登入研發者入口。');
-      }
-      await load();
-    } catch (error) {
-      status.textContent = error.message || '無法登入研發者入口。';
-    } finally {
-      submit.disabled = false;
-    }
   });
 })();
