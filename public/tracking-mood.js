@@ -66,7 +66,6 @@
   if (!$('mood-journey')) return;
   const status = $('tracking-research-status');
   const filters = $('tracking-filters');
-  const signIn = $('tracking-researcher-link');
   const mood = $('filter-mood');
   const photos = $('filter-photos');
   const notes = $('filter-notes');
@@ -81,6 +80,17 @@
   let sequence = 0;
   let redraw;
   let cardLimit = CARD_PAGE_SIZE;
+  const viewKey = new URLSearchParams(window.location.hash.slice(1)).get('view');
+  if (viewKey) window.history.replaceState(null, '', window.location.pathname + window.location.search + '#mood-journey');
+  const access = viewKey
+    ? fetch(`${API}/tracking-access`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: viewKey }),
+      cache: 'no-store',
+    }).then((response) => response.ok ? '' : '追蹤連結無效。')
+      .catch(() => '暫時無法開啟追蹤連結。')
+    : Promise.resolve('');
 
   $('mood-scale').innerHTML = LEVELS.map(({ face, label, range }, index) =>
     `<li class="mood-level-${index}"><span aria-hidden="true">${face}</span>${label}<small>${range}</small></li>`
@@ -178,6 +188,8 @@
     const request = ++sequence;
     const groupId = chart.groupId;
     try {
+      const accessError = await access;
+      if (request !== sequence) return;
       const response = await fetch(`${API}/tracking-arrivals?groupId=${encodeURIComponent(groupId)}`, { cache: 'no-store' });
       const payload = await response.json();
       if (request !== sequence) return;
@@ -185,7 +197,8 @@
       if (response.status === 401) {
         arrivals = undefined;
         filters.hidden = true;
-        signIn.hidden = false;
+        status.textContent = accessError || '請用專用追蹤連結開啟完整紀錄。';
+        status.hidden = false;
         paintMood();
         paintGallery();
         redraw?.();
@@ -193,7 +206,6 @@
       }
       if (!response.ok) throw new Error(payload.error || '暫時讀不到降落紀錄。');
       arrivals = payload.arrivals;
-      signIn.hidden = true;
       filters.hidden = false;
       paintMood();
       paintGallery();

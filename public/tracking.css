@@ -649,7 +649,6 @@ button.ghost { cursor: pointer; font-family: inherit; }
 
 /* ── Mood journey ─────────────────────────────────────── */
 .tracking-filters { margin-bottom: 9px; }
-.tracking-filters a[hidden] { display: none; }
 .tracking-filters .status-line { margin: 6px 0; }
 .tracking-options:not([hidden]) {
   display: flex;
