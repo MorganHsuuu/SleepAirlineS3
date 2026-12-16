@@ -844,6 +844,7 @@
   let hasView = false;
 
   function renderTrackingView(scroller, chart) {
+    if (document.getElementById('tracking-timeline-panel')?.hidden) return;
     const scroll = scroller.scrollLeft;
     const timeline = chart.moodRows ? '航班與心情時間軸' : '睡眠時間軸';
     scroller.setAttribute('aria-label', `${chart.days.length} 天${timeline}`);
@@ -852,6 +853,9 @@
   }
 
   async function refresh() {
+    const timeline = document.getElementById('tracking-timeline-panel');
+    const daily = document.getElementById('tracking-daily-panel');
+    if (timeline?.hidden && daily?.hidden) return;
     const dialog = document.getElementById('flight-detail');
     if (dialog?.open) return;
     const scroller = document.getElementById('chart');
@@ -868,22 +872,27 @@
       : null;
     try {
       const chart = await loadChart(groupId);
+      if (timeline?.hidden && daily?.hidden) return;
       chart.hourPx = userHourPx;
       lastChart = chart;
       scroller.style.setProperty('--hour', `${chart.hourPx}px`);
       window.TrackingMood?.setChart(chart, () => renderTrackingView(scroller, lastChart));
+      window.TrackingDaily?.setChart(chart);
       renderTrackingView(scroller, chart);
       document.getElementById('ledger-body').innerHTML = renderLedger(chart);
       renderFlightpath(chart);
-      if (keepHours != null) scroller.scrollLeft = keepHours * chart.hourPx;
-      else scrollToNow(scroller, chart);
-      hasView = true;
+      if (!timeline?.hidden) {
+        if (keepHours != null) scroller.scrollLeft = keepHours * chart.hourPx;
+        else scrollToNow(scroller, chart);
+        hasView = true;
+      }
       const open = chart.participants.reduce((sum, person) => sum + person.openCount, 0);
       const flights = chart.participants.reduce((sum, person) => sum + person.totalFlights, 0);
       status.textContent = `Terminal ${groupId} · ${chart.days[0]?.short || STUDY_START} 起 ${chart.days.length} 天時間軸 · ${chart.participants.length} 位乘客 · ${flights} 班 · ${open} 班飛行中`;
     } catch (err) {
       status.classList.add('error');
       status.textContent = err instanceof Error ? err.message : '讀取失敗';
+      window.TrackingDaily?.showError(status.textContent);
     }
   }
 
@@ -928,6 +937,9 @@
       if (!button) return;
       openDetail(lastChart, button.getAttribute('data-person'), button.getAttribute('data-flight'));
     });
+    document.addEventListener('tracking:open-flight', (event) => {
+      openDetail(lastChart, event.detail.code, event.detail.flightId);
+    });
     if (scroller && !chartGestures) {
       chartGestures = bindChartGestures(scroller);
       lockPageZoom();
@@ -952,6 +964,16 @@
       if (event.target === event.currentTarget) event.currentTarget.close?.();
     });
     refresh();
+    document.addEventListener('tracking:view-shown', () => {
+      if (!lastChart) void refresh();
+      else if (!document.getElementById('tracking-timeline-panel')?.hidden) {
+        renderTrackingView(scroller, lastChart);
+        if (!hasView) {
+          scrollToNow(scroller, lastChart);
+          hasView = true;
+        }
+      }
+    });
     setInterval(refresh, 60000);
   }
 })();
