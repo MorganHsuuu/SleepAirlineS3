@@ -205,6 +205,7 @@
       status: flight.status,
       takeoffTime: takeoff ? takeoff.time : '—',
       landingTime: landing ? landing.time : (flight.status === 'in_flight' ? '飛行中' : '—'),
+      landedAt: flight.status === 'landed' && landing ? flight.landingTime : null,
       takeoffDate: takeoff ? takeoff.date : '',
       durationMinutes: minutes,
       durationLabel: formatDuration(minutes),
@@ -218,6 +219,9 @@
       departureAirport: flight.departureAirport || '',
       arrivalAirport: flight.arrivalAirport || '',
       immigrationNote: String(flight.immigrationNote || '').trim(),
+      arrivalNote: String(flight.arrivalNote || flight.immigrationNote || '').trim(),
+      arrivalPhoto: /^https:\/\//i.test(flight.arrivalPhoto || '') ? flight.arrivalPhoto : '',
+      moodAfter: flight.moodAfter,
       routeDirection: flight.routeDirection || '',
       takeoffBroadcast: String(flight.takeoffBroadcast || '').trim(),
       captainBroadcast: String(flight.captainBroadcast || '').trim(),
@@ -368,7 +372,6 @@
   // at the tip, and turns solid with a landing dot once the passenger wakes.
   function renderBar(person, event, hourPx) {
     const px = ((event.endMin - event.startMin) / 60) * hourPx;
-    const note = event.immigrationNote ? '<b class="note-pip" title="Immigration Note">N</b>' : '';
     const wide = px >= 34;
     const dep = wide || event.open
       ? `<span class="leg-time dep">${escapeHtml(event.takeoffTime)}</span>`
@@ -381,7 +384,7 @@
       : '<i class="leg-dot arr"></i>';
     const state = event.open ? ` open${px < 22 ? ' fresh' : ''}` : '';
     return `<button type="button" class="sleep-bar ${event.kind}${state}" data-person="${escapeHtml(person.code)}" data-flight="${escapeHtml(event.flightId)}" style="left:${event.leftPct}%;width:${event.widthPct}%" aria-label="${escapeHtml(person.code)} ${escapeHtml(event.takeoffTime)} 到 ${escapeHtml(event.landingTime)}，${escapeHtml(event.durationLabel)}">
-      <span class="leg-dur">${escapeHtml(event.durationLabel)}${note}</span>
+      <span class="leg-dur">${escapeHtml(event.durationLabel)}</span>
       ${dep}${arr}
       <i class="leg-line"></i>
       <i class="leg-dot dep"></i>
@@ -390,7 +393,21 @@
   }
 
   function renderTick(person, event) {
-    return `<span class="sleep-tick" data-person="${escapeHtml(person.code)}" data-flight="${escapeHtml(event.flightId)}" style="left:${event.leftPct}%" title="測試 ${escapeHtml(event.takeoffTime)}"></span>`;
+    return `<button type="button" class="sleep-tick" data-person="${escapeHtml(person.code)}" data-flight="${escapeHtml(event.flightId)}" style="left:${event.leftPct}%" aria-label="${escapeHtml(person.code)} 短暫測試 ${escapeHtml(event.takeoffTime)}"></button>`;
+  }
+
+  function renderArrivalMarker(person, event, chart) {
+    if (!event.landedAt) return '';
+    const icons = [
+      chart.showPhotos && ['photo', '照片'],
+      chart.showNotes && event.arrivalNote && ['note', '筆記'],
+    ].filter(Boolean);
+    if (!icons.length) return '';
+    const label = `${person.code} ${event.landingTime} 降落${icons.map(([, name]) => name).join('和')}`;
+    const left = event.endMin / chart.totalMin * 100;
+    return `<button type="button" class="arrival-marker" data-person="${escapeHtml(person.code)}" data-flight="${escapeHtml(event.flightId)}" style="left:${left}%" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
+      ${icons.map(([icon]) => `<svg aria-hidden="true"><use href="#tracking-${icon}"/></svg>`).join('')}
+    </button>`;
   }
 
   function renderChart(chart) {
@@ -409,6 +426,7 @@
     const rows = chart.participants.map((person, index) => {
       const bars = person.bars.map((event) => renderBar(person, event, hourPx)).join('');
       const ticks = person.ticks.map((event) => renderTick(person, event)).join('');
+      const markers = [...person.bars, ...person.ticks].map((event) => renderArrivalMarker(person, event, chart)).join('');
       return `<article class="lane tone-${index % 6}">
         <div class="who">
           <small>PAX</small>
@@ -416,7 +434,7 @@
         </div>
         <div class="track" style="width:${trackWidth}px">
           ${nowLine}
-          <div class="flight-strip">${ticks}${bars}</div>
+          <div class="flight-strip">${ticks}${bars}${markers}</div>
           ${chart.moodRows?.[index] || ''}
         </div>
       </article>`;
@@ -508,7 +526,7 @@
     return dateStr ? dateStr.slice(5).replace('-', '/') : '—';
   }
 
-  function renderPass(event) {
+  function renderPass(event, chart) {
     const from = splitPlace(event.departureLocation, event.departureAirport, '出發地未記錄');
     const to = event.open
       ? { main: '飛行中', sub: '尚未降落' }
@@ -522,10 +540,10 @@
       </div>`;
     };
     const field = (label, value, accent) => `<div${accent ? ' class="accent"' : ''}><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`;
-    const photo = event.open ? '' : `<figure class="pass-photo">
+    const photo = chart.showPhotos && !event.open ? `<figure class="pass-photo">
         <img alt="降落風景">
-        <figcaption>降落風景</figcaption>
-      </figure>`;
+        <figcaption>載入降落照片中…</figcaption>
+      </figure>` : '';
     const voiceBits = [
       event.takeoffBroadcast && `<p><span>起飛</span>${escapeHtml(event.takeoffBroadcast)}</p>`,
       event.captainBroadcast && `<p><span>降落</span>${escapeHtml(event.captainBroadcast)}</p>`,
@@ -533,9 +551,9 @@
     const voice = voiceBits.length
       ? `<details class="pass-voice"><summary>機長廣播</summary><div>${voiceBits.join('')}</div></details>`
       : '';
-    const note = event.immigrationNote
-      ? `<blockquote class="imm-note"><span>Immigration Note</span><p>${escapeHtml(event.immigrationNote)}</p></blockquote>`
-      : '<p class="pass-empty">這班沒有留下 Immigration Note。</p>';
+    const note = chart.showNotes && event.arrivalNote
+      ? `<blockquote class="imm-note"><span>降落筆記</span><p>${escapeHtml(event.arrivalNote)}</p></blockquote>`
+      : '';
     return `<article class="pass ${event.kind}${event.open ? ' open' : ''}">
       ${photo}
       <div class="pass-route">
@@ -581,24 +599,35 @@
         hdg.replaceChildren();
       }
     }
-    body.innerHTML = renderPass(event);
+    body.innerHTML = renderPass(event, chart);
     const photo = body.querySelector('.pass-photo');
     const img = photo?.querySelector('img');
     if (photo && img && !event.open) {
+      const caption = photo.querySelector('figcaption');
+      const fallback = `/api/scenery-image?flightId=${encodeURIComponent(event.flightId)}`;
+      let triedFallback = !event.arrivalPhoto;
       const reveal = () => {
-        window.requestAnimationFrame(() => photo.classList.add('is-ready'));
+        photo.classList.add('is-ready');
+        caption.textContent = '降落照片';
       };
       img.onload = reveal;
       img.onerror = () => {
+        if (!triedFallback) {
+          triedFallback = true;
+          img.src = fallback;
+          return;
+        }
         photo.classList.add('is-missing');
-        const cap = photo.querySelector('figcaption');
-        if (cap) cap.textContent = '尚無風景';
+        img.remove();
+        caption.textContent = '照片暫時無法顯示';
       };
-      img.src = `/api/scenery-image?flightId=${encodeURIComponent(event.flightId)}`;
+      img.referrerPolicy = 'no-referrer';
+      img.src = event.arrivalPhoto || fallback;
       if (img.complete && img.naturalWidth) reveal();
     }
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
+    dialog.scrollTop = 0;
   }
 
   // Distance from the scroller's left edge to hour 0 of the track: sticky stub + track lead-in margin.

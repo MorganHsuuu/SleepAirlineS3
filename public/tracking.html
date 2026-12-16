@@ -9,12 +9,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,720&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/tracking.css?v=26">
+  <link rel="stylesheet" href="/tracking.css?v=27">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="plane" viewBox="0 0 24 24">
       <path fill="currentColor" transform="rotate(90 12 12)" d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+    </symbol>
+    <symbol id="tracking-photo" viewBox="0 0 20 20">
+      <rect x="2.5" y="4" width="15" height="12" rx="2"/>
+      <circle cx="7" cy="8" r="1.2"/>
+      <path d="m3 14 4-3 3 2 3.5-4 4 4"/>
+    </symbol>
+    <symbol id="tracking-note" viewBox="0 0 20 20">
+      <rect x="4" y="3" width="12" height="14" rx="2"/>
+      <path d="M7 7h6m-6 3h6m-6 3h4"/>
     </symbol>
   </svg>
 
@@ -62,18 +71,16 @@
       <li><span class="key nap" aria-hidden="true"></span>小憩／午睡</li>
       <li><span class="key open" aria-hidden="true"><svg class="plane"><use href="#plane"/></svg></span>飛行中</li>
       <li><span class="key blip" aria-hidden="true"></span>未滿 10 分</li>
-      <li><span class="note-pip">N</span>Immigration Note</li>
     </ul>
 
-    <p class="scroll-hint">雙指縮放時間軸 · 單指左右滑 · 點航線看登機證</p>
+    <p class="scroll-hint">雙指縮放時間軸 · 左右滑動 · 點航班線或降落圖示查看紀錄</p>
 
     <section class="tracking-filters" id="mood-journey" aria-label="追蹤頁顯示選項">
-      <fieldset id="tracking-filters" class="tracking-options" aria-label="顯示內容" hidden>
+      <fieldset id="tracking-filters" class="tracking-options" aria-label="顯示內容">
         <label><input type="checkbox" id="filter-mood" checked>心情曲線</label>
         <label><input type="checkbox" id="filter-photos" checked>降落照片</label>
         <label><input type="checkbox" id="filter-notes" checked>降落筆記</label>
       </fieldset>
-      <p id="tracking-research-status" class="status-line" role="status" hidden></p>
       <div id="mood-result" hidden>
         <ul class="mood-scale" id="mood-scale" aria-label="心情分數對照"></ul>
         <p class="scroll-hint">表情對齊降落時間 · 虛線跨過沒有紀錄的日期 · 點表情看分數</p>
@@ -87,15 +94,6 @@
         <button type="button" id="zoom-in" aria-label="放大時間軸">+</button>
       </div>
     </div>
-
-    <section id="arrival-gallery" class="arrival-gallery" aria-labelledby="arrival-gallery-title" hidden>
-      <div class="arrival-header">
-        <h2 id="arrival-gallery-title">降落紀錄</h2>
-        <p id="arrival-count" role="status"></p>
-      </div>
-      <div id="arrival-cards" class="arrival-cards"></div>
-      <button type="button" id="arrival-more" class="ghost" hidden>顯示更早的降落</button>
-    </section>
 
     <dialog id="flight-detail" class="detail-dialog">
       <div class="detail-top">
@@ -132,7 +130,7 @@
     </section>
   </div>
 
-  <script src="/tracking-mood.js?v=4"></script>
-  <script src="/tracking.js?v=27"></script>
+  <script src="/tracking-mood.js?v=5"></script>
+  <script src="/tracking.js?v=28"></script>
 </body>
 </html>

@@ -22,9 +22,6 @@ const blockVersion = '2025-09-03';
 
 type Identity = { passengerId: string; alias: string; researcher?: string };
 const researcherAge=8*60*60_000;
-const trackingGroup = '0001';
-const trackingCookie = 'sa_tracking_view';
-const trackingAge = 30 * 86400_000;
 const attempts=new Map<string,{count:number;until:number}>();
 type TextPart = { plain_text?: string; text?: { content?: string } };
 type Props = Record<string, { type?: string; rich_text?: TextPart[] }>;
@@ -71,20 +68,6 @@ function setSession(res: Response, user: Identity) {
 }
 function sessionScope(user: Identity) {
   return signature((user.researcher?'researcher':'traveler')+':'+user.passengerId).slice(0,32);
-}
-function trackingLinkHash() {
-  const value = process.env.TRACKING_VIEW_LINK_HASH || '';
-  return /^[a-f0-9]{64}$/.test(value) ? value : '';
-}
-function trackingSignature(linkHash: string, expiry: string) {
-  return signature(`tracking-view:${trackingGroup}:${linkHash}:${expiry}`);
-}
-function hasTrackingAccess(req: Request, groupId: string) {
-  const linkHash = trackingLinkHash();
-  if (groupId !== trackingGroup || !linkHash || !isReady()) return false;
-  const raw = (req.get('cookie') || '').split(/;\s*/).find((cookie) => cookie.startsWith(trackingCookie + '='));
-  const match = /^(\d{13})\.([a-f0-9]{64})$/.exec(raw?.slice(trackingCookie.length + 1) || '');
-  return Boolean(match && Number(match[1]) > Date.now() && equal(trackingSignature(linkHash, match[1]), match[2]));
 }
 function withinLoginLimit(req: Request) {
   const now=Date.now(), ip=(process.env.VERCEL && req.get('x-vercel-forwarded-for')) || req.ip || '';
@@ -323,29 +306,11 @@ router.post('/researcher/session',(req,res) => {
   setSession(res,{passengerId:'',alias:'',researcher:researcherStamp()});
   return res.json({ok:true});
 });
-router.post('/researcher/tracking-access', (req, res) => {
-  const linkHash = trackingLinkHash();
-  const key = req.body?.key;
-  if (!isReady() || !linkHash || typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key) || !equal(hash(key), linkHash)) {
-    return res.status(401).json({ error: '追蹤連結無效。' });
-  }
-  const expiry = String(Date.now() + trackingAge);
-  res.cookie(trackingCookie, `${expiry}.${trackingSignature(linkHash, expiry)}`, {
-    path: '/api/extended/personal/researcher/tracking-arrivals',
-    httpOnly: true,
-    sameSite: 'strict',
-    secure: Boolean(process.env.VERCEL),
-    maxAge: trackingAge,
-  });
-  return res.json({ ok: true });
-});
 router.get(['/researcher/tracking-moods', '/researcher/tracking-arrivals'], async (req, res) => {
-  const groupId = normalizeGroupId(String(req.query.groupId || trackingGroup));
   const arrivalsRoute = req.path.endsWith('/tracking-arrivals');
-  if (!readSession(req)?.researcher && !(arrivalsRoute && hasTrackingAccess(req, groupId))) {
-    return res.status(401).json({ error: '請用專用追蹤連結開啟完整紀錄。' });
-  }
+  if (!readSession(req)?.researcher) return res.status(401).json({ error: '請先登入研發者入口。' });
   try {
+    const groupId = normalizeGroupId(String(req.query.groupId || '0001'));
     const flights = await listTrackingFlights(groupId, { includeResearchDetails: true });
     const arrivals = flights.flatMap(({ flightId, passengerId, status, landingTime, moodAfter, arrivalPhoto, arrivalNote }) =>
       status === 'landed' && landingTime ? [{

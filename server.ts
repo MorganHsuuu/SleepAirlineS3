@@ -1002,7 +1002,7 @@ app.get('/api/board', async (req, res) => {
 app.get('/api/tracking', async (req, res) => {
   try {
     const groupId = normalizeGroupId(String(req.query.groupId || '0001'));
-    const flights = await listTrackingFlights(groupId);
+    const flights = await listTrackingFlights(groupId, { includeResearchDetails: groupId === '0001' });
     res.json({
       groupId,
       timezone: TRACKING_TZ,

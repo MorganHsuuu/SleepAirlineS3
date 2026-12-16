@@ -187,11 +187,11 @@ test('plots five mood levels by landing time and leaves gaps in the survey', () 
       flightId: `mood-${index}`,
       takeoffTime: `${date}T00:00:00+08:00`,
       landingTime: `${date}T08:00:00+08:00`,
+      moodAfter: score,
     });
   });
   const chart = TrackingChart.buildChart(flights, { now: new Date('2026-12-10T00:00:00Z') });
-  const readings = flights.map((item, index) => ({ ...item, score: scores[index] }));
-  const journeys = TrackingMood.buildJourneys(chart, readings.reverse());
+  const journeys = TrackingMood.buildJourneys(chart);
   const points = journeys[4].points;
   assert.deepEqual(Array.from(points, (point) => point.level), [4, 3, 2, 1, 0]);
   assert.equal(points[0].minute, 1440 + 8 * 60);
