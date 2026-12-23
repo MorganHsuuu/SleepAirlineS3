@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,720&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/tracking.css?v=29">
+  <link rel="stylesheet" href="/tracking.css?v=30">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -56,14 +56,27 @@
         <h1 id="assessment-heading">前後測與使用經驗</h1>
         <button type="button" id="assessment-download" class="ghost">下載 CSV</button>
       </header>
-      <p class="assessment-intro">11/11 前測、12/2–12/4 後測・5 位配對填答。各量表有不同的分數意義，以下是描述性變化。</p>
-      <div class="assessment-legend" aria-label="分數圖例">
-        <span><i class="assessment-dot before" aria-hidden="true"></i>前測</span>
-        <span><i class="assessment-dot after" aria-hidden="true"></i>後測</span>
-        <span>差值＝後測減前測</span>
+      <div class="assessment-context">
+        <span><b>5 位</b> 完成前後測</span>
+        <span><i class="assessment-key before" aria-hidden="true"></i>前測 11/11</span>
+        <span><i class="assessment-key after" aria-hidden="true"></i>後測 12/2–12/4</span>
       </div>
       <div class="assessment-grid" id="assessment-charts"></div>
-      <p class="assessment-intro">分數變動可供質性訪談追問，單靠這 5 位的前後測無法判定裝置效果或做臨床診斷。</p>
+      <aside class="assessment-overview" aria-labelledby="assessment-overview-heading">
+        <h2 id="assessment-overview-heading">整體觀察</h2>
+        <p><strong>憂鬱症狀</strong>　平均從 12.4 降至 10 分，主要是 003 與 005 的分數分別減少 10 分、7 分。另外三位的分數則上升 1–2 分，個別走勢有所不同。</p>
+        <p><strong>權能感</strong>　平均從 32 降至 31.4 分，三位下降、一位持平、一位上升，各人的前後測相差 0–2 分。</p>
+        <p class="assessment-overview-note">以上為 5 位參與者的自陳變化，可搭配使用回饋與訪談理解實際生活經驗。</p>
+      </aside>
+      <section class="assessment-section" aria-labelledby="assessment-participant-heading">
+        <h2 id="assessment-participant-heading">每位參與者的變化</h2>
+        <p class="assessment-intro">問卷編號 001–005；前測 → 後測。與飛行紀錄 P1–P5 的對應仍待確認。</p>
+        <div class="assessment-grid" id="assessment-participants"></div>
+      </section>
+      <section class="assessment-section" aria-labelledby="assessment-additional-heading">
+        <h2 id="assessment-additional-heading">睡眠與因應方式</h2>
+        <div class="assessment-grid" id="assessment-additional"></div>
+      </section>
       <section class="assessment-section" aria-labelledby="assessment-feedback-heading">
         <h2 id="assessment-feedback-heading">居家使用回饋</h2>
         <p class="assessment-intro">「這幾天的使用小記」5 份匿名回覆・初步主題整理。人數代表提到該主題的回覆份數，同一份回覆可包含多個主題。</p>
@@ -176,7 +189,7 @@
     </div>
   </div>
 
-  <script src="/tracking-assessments.js?v=2"></script>
+  <script src="/tracking-assessments.js?v=3"></script>
   <script src="/tracking-daily.js?v=1"></script>
   <script src="/tracking-mood.js?v=5"></script>
   <script src="/tracking.js?v=29"></script>

@@ -1172,7 +1172,7 @@ td:nth-child(n+2) { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
   margin-bottom: 14px;
 }
 .assessment-header h1 { margin: 0; }
-.assessment-legend, .daily-legend {
+.daily-legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1181,24 +1181,12 @@ td:nth-child(n+2) { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
   color: var(--muted);
   font-size: 12px;
 }
-.assessment-legend span, .daily-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.daily-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .assessment-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
 .assessment-card { padding: 16px 13px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf7; }
 .assessment-card h2 { margin: 0; font-size: 16px; }
 .assessment-card p { margin: 3px 0 10px; color: var(--muted); font-size: 12px; }
-.assessment-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.assessment-table :is(th,td) { padding: 6px 2px; text-align: right; font-size: 11px; border-bottom: 1px solid var(--line); }
-.assessment-table :is(th,td):first-child { width: 37px; text-align: left; }
-.assessment-table :is(th,td):nth-child(n+3) { width: 34px; }
-.assessment-table tbody tr:last-child > * { border-bottom: 0; }
-.assessment-table .assessment-delta { color: var(--nap); font-weight: 700; }
-.assessment-plot, .assessment-axis { position: relative; height: 17px; margin-inline: 8px; }
-.assessment-axis span { position: absolute; top: 0; transform: translateX(-50%); color: var(--muted); font-weight: 400; }
-.assessment-plot::before { content: ''; position: absolute; inset: 50% 0 auto; border-top: 1px solid var(--line); }
-.assessment-segment { position: absolute; top: 50%; height: 2px; transform: translateY(-50%); background: var(--p4-edge); }
-.assessment-dot { display: inline-block; width: 11px; height: 11px; border: 1.5px solid var(--nap); border-radius: 50%; background: #fffdf7; }
-.assessment-dot.after { width: 8px; height: 8px; background: var(--nap); }
-.assessment-plot .assessment-dot { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.assessment-delta { color: var(--nap); font-weight: 700; }
 
 .daily-passenger { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
 .daily-passenger select { min-width: 70px; font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
@@ -1228,7 +1216,60 @@ td:nth-child(n+2) { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
 .daily-table tbody tr:last-child td { color: var(--nap); font-weight: 650; }
 
 .assessment-intro { margin: 0 0 14px; font-size: 13px; line-height: 1.7; color: var(--muted); }
-#assessment-charts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); margin-bottom: 14px; }
+#assessment-charts, #assessment-additional {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.assessment-context { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin: 0 0 18px; font-size: 14px; color: var(--muted); }
+.assessment-context span { display: inline-flex; align-items: center; gap: 7px; }
+.assessment-context b { color: var(--ink); }
+.assessment-key { display: inline-block; width: 18px; height: 9px; border-radius: 3px; background: #aabac5; }
+.assessment-key.after { background: #315f73; }
+.assessment-measure { padding: clamp(14px, 2.2vw, 26px); }
+.assessment-measure-title { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.assessment-measure-title h2 { font-size: clamp(18px, 2.5vw, 24px); letter-spacing: -.03em; line-height: 1.35; }
+.assessment-measure-title p { font-size: 13px; margin-top: 5px; }
+.assessment-range { flex: none; font-size: 12px; font-weight: 700; border: 1px solid var(--line); padding: 5px 8px; border-radius: 7px; color: var(--muted); }
+.assessment-measure .assessment-description { font-size: 14px; min-height: 0; margin-bottom: 18px; }
+.assessment-group-result { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 10px; background: #edf1f2; margin-bottom: 12px; }
+.assessment-average, .assessment-average-delta { min-width: 0; flex: 1; }
+.assessment-average small, .assessment-average-delta small { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+.assessment-average strong { font-family: 'IBM Plex Mono', monospace; font-size: clamp(25px, 3vw, 38px); font-weight: 500; line-height: 1.1; }
+.assessment-average.after strong { color: #315f73; }
+.assessment-average-arrow { color: #7b9098; font-size: 20px; }
+.assessment-average-delta { flex: 1.1; border-left: 1px solid #bfccd0; padding-left: 12px; }
+.assessment-average-delta strong { font-size: clamp(14px, 1.7vw, 20px); line-height: 1.4; }
+.assessment-distribution { display: flex; flex-wrap: wrap; gap: 7px 12px; color: var(--muted); margin: 12px 0 18px; font-size: 12px; }
+.assessment-distribution b { color: var(--ink); font-size: 15px; font-family: 'IBM Plex Mono', monospace; }
+.assessment-comparison { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.assessment-comparison :is(th, td) { padding: 9px 5px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: middle; font-size: 13px; }
+.assessment-comparison thead th { font-size: 11px; color: var(--muted); background: transparent; font-weight: 500; }
+.assessment-comparison :is(th, td):first-child { width: 62px; }
+.assessment-comparison :is(th, td):last-child { width: 106px; text-align: right; }
+.assessment-comparison tbody th { font-family: 'IBM Plex Mono', monospace; background: transparent; color: var(--ink); }
+.assessment-comparison tbody tr:last-child > * { border-bottom: 0; }
+.assessment-comparison small { font-weight: 400; white-space: nowrap; }
+.assessment-score-bar { display: grid; grid-template-columns: 15px 1fr 29px; gap: 6px; align-items: center; padding: 3px 0; }
+.assessment-phase { color: var(--muted); font-size: 11px; }
+.assessment-score-bar strong { text-align: right; font-family: 'IBM Plex Mono', monospace; font-size: 14px; }
+.assessment-bar-track { height: 9px; background: #e9edef; border-radius: 3px; }
+.assessment-bar-track i { display: block; height: 100%; border-radius: inherit; background: #aabac5; }
+.assessment-bar-track i.after { background: #315f73; }
+.assessment-change { display: inline-block; text-align: right; font-weight: 700; font-size: 12px; color: #315f73; white-space: nowrap; }
+.assessment-change.up { color: #815c34; }
+.assessment-change.flat { color: var(--muted); }
+.assessment-method { font-size: 12px; margin-top: 12px; color: var(--muted); }
+.assessment-method summary { cursor: pointer; }
+.assessment-method p { margin: 5px 0 0; }
+@media (max-width: 480px) {
+  .assessment-group-result { padding: 11px; gap: 6px; }
+  .assessment-average-delta { padding-left: 8px; }
+  .assessment-comparison :is(th, td):first-child { width: 45px; }
+  .assessment-comparison :is(th, td):last-child { width: 88px; }
+  .assessment-comparison small { display: none; }
+  .assessment-score-bar { gap: 4px; grid-template-columns: 12px 1fr 22px; }
+}
 .assessment-card .assessment-description { min-height: 2.8em; line-height: 1.55; color: var(--ink); }
 .assessment-summary { display: flex; flex-wrap: wrap; gap: 18px; margin: 12px 0; padding: 12px; border-radius: 8px; background: #f0f3ef; }
 .assessment-summary div { flex: 1; }
@@ -1249,3 +1290,16 @@ td:nth-child(n+2) { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
 .assessment-unconfirmed { margin-top: 18px; }
 .assessment-unconfirmed summary { cursor: pointer; font-weight: 700; font-size: 13px; }
 .assessment-unconfirmed p { line-height: 1.7; margin-top: 10px; }
+
+.assessment-overview { padding: 18px 20px; border: 1px solid var(--line); border-left: 4px solid #315f73; border-radius: 10px; background: #fffdf7; }
+.assessment-overview h2 { margin: 0 0 9px; font-size: 18px; }
+.assessment-overview p { margin: 7px 0; line-height: 1.8; font-size: 14px; }
+.assessment-overview .assessment-overview-note { color: var(--muted); font-size: 12px; margin-bottom: 0; }
+#assessment-participants { grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr)); }
+.assessment-person { padding: 16px; }
+.assessment-person h3 { margin: 0 0 12px; font-family: 'IBM Plex Mono', monospace; font-size: 22px; }
+.assessment-person-score { display: grid; gap: 3px 8px; grid-template-columns: 1fr auto; padding: 9px 0; border-top: 1px solid var(--line); align-items: baseline; }
+.assessment-person-score span { color: var(--muted); font-size: 12px; }
+.assessment-person-score strong { font-family: 'IBM Plex Mono', monospace; font-size: 16px; color: #315f73; white-space: nowrap; text-align: right; }
+.assessment-person-score small { grid-column: 2; font-size: 11px; color: var(--muted); text-align: right; }
+.assessment-person > p { margin: 9px 0 0; color: var(--ink); line-height: 1.7; }
