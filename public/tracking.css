@@ -1226,3 +1226,26 @@ td:nth-child(n+2) { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
 .daily-table th[scope="row"] { color: var(--muted); }
 .daily-table td span { display: block; }
 .daily-table tbody tr:last-child td { color: var(--nap); font-weight: 650; }
+
+.assessment-intro { margin: 0 0 14px; font-size: 13px; line-height: 1.7; color: var(--muted); }
+#assessment-charts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); margin-bottom: 14px; }
+.assessment-card .assessment-description { min-height: 2.8em; line-height: 1.55; color: var(--ink); }
+.assessment-summary { display: flex; flex-wrap: wrap; gap: 18px; margin: 12px 0; padding: 12px; border-radius: 8px; background: #f0f3ef; }
+.assessment-summary div { flex: 1; }
+.assessment-summary small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+.assessment-summary strong { font-family: 'IBM Plex Mono', 'Noto Sans TC', monospace; font-size: 18px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.assessment-card .assessment-counts { margin: 12px 0 0; line-height: 1.6; }
+.assessment-style + .assessment-style { border-top: 1px solid var(--line); padding-top: 10px; }
+.assessment-style h3, .assessment-theme h3 { font-size: 14px; margin: 0 0 4px; }
+.assessment-sleep-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.assessment-sleep-table :is(th, td) { text-align: right; padding: 10px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.assessment-sleep-table :is(th, td):first-child { text-align: left; }
+.assessment-sleep-table tbody tr:last-child > * { border-bottom: 0; }
+.assessment-section { margin: 22px 0; }
+.assessment-section > h2 { font-size: 18px; margin: 0 0 6px; }
+.assessment-theme > div { display: flex; align-items: baseline; gap: 10px; justify-content: space-between; }
+.assessment-theme strong { white-space: nowrap; font-family: 'IBM Plex Mono', monospace; color: var(--nap); }
+.assessment-theme p { margin-bottom: 0; line-height: 1.7; }
+.assessment-unconfirmed { margin-top: 18px; }
+.assessment-unconfirmed summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+.assessment-unconfirmed p { line-height: 1.7; margin-top: 10px; }

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650;9..144,720&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/tracking.css?v=28">
+  <link rel="stylesheet" href="/tracking.css?v=29">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -53,15 +53,23 @@
 
     <section id="tracking-assessment-panel" hidden aria-labelledby="assessment-heading">
       <header class="assessment-header">
-        <h1 id="assessment-heading">前後測分數</h1>
+        <h1 id="assessment-heading">前後測與使用經驗</h1>
         <button type="button" id="assessment-download" class="ghost">下載 CSV</button>
       </header>
+      <p class="assessment-intro">11/11 前測、12/2–12/4 後測・5 位配對填答。各量表有不同的分數意義，以下是描述性變化。</p>
       <div class="assessment-legend" aria-label="分數圖例">
         <span><i class="assessment-dot before" aria-hidden="true"></i>前測</span>
         <span><i class="assessment-dot after" aria-hidden="true"></i>後測</span>
         <span>差值＝後測減前測</span>
       </div>
       <div class="assessment-grid" id="assessment-charts"></div>
+      <p class="assessment-intro">分數變動可供質性訪談追問，單靠這 5 位的前後測無法判定裝置效果或做臨床診斷。</p>
+      <section class="assessment-section" aria-labelledby="assessment-feedback-heading">
+        <h2 id="assessment-feedback-heading">居家使用回饋</h2>
+        <p class="assessment-intro">「這幾天的使用小記」5 份匿名回覆・初步主題整理。人數代表提到該主題的回覆份數，同一份回覆可包含多個主題。</p>
+        <div class="assessment-grid" id="assessment-themes"></div>
+      </section>
+      <div id="assessment-unconfirmed"></div>
     </section>
 
     <dialog id="flight-detail" class="detail-dialog">
@@ -168,7 +176,7 @@
     </div>
   </div>
 
-  <script src="/tracking-assessments.js?v=1"></script>
+  <script src="/tracking-assessments.js?v=2"></script>
   <script src="/tracking-daily.js?v=1"></script>
   <script src="/tracking-mood.js?v=5"></script>
   <script src="/tracking.js?v=29"></script>
