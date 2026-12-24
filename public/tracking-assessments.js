@@ -17,6 +17,54 @@
       rows: [['001', 30, 29], ['002', 36, 35], ['003', 27, 28], ['004', 33, 33], ['005', 34, 32]],
     },
   ];
+  // These P labels are for the assessment cohort.
+  const participantProfiles = {
+    '001': {
+      label: 'P1', background: '設計碩一・女',
+      schedule: '約 02:00 入睡，10:00–11:00 起床',
+      details: [
+        ['睡前', '課業量大，工作做到一半有時難以收尾。刷牙洗臉時開始聽 AI 短故事，躺下後繼續聽到睡著。'],
+        ['起床', '上課日大致能維持作息。前一天做得比較多時，會允許自己多睡一會兒。'],
+        ['重視的事', '比起睡多久，更在意睡得好不好。厚被、娃娃和用來墊手腳的枕頭能讓身體更舒服。'],
+      ],
+    },
+    '002': {
+      label: 'P2', background: '設計系大四・女',
+      schedule: '23:30–01:00 上床，08:30–09:30 起床',
+      details: [
+        ['睡前', '常在房間滑手機，偶爾因通話而晚睡。白天行程太滿時，會想晚點睡，留一點自己的時間。'],
+        ['壓力與睡眠', '壓力中等時較難入睡。事情太多時反而會先睡，把待辦留到隔天。會把隔天的待辦和時間表寫下來，減少睡前反覆想。'],
+        ['起床', '平常多半自然醒，鬧鐘用來設定最晚起床時間。偶爾記下起床時間，回看自己前晚是否太晚睡。'],
+      ],
+    },
+    '003': {
+      label: 'P3', background: '電機系・女',
+      schedule: '約 00:30 入睡，近期約 07:00 醒，假日接近 10:00 起床',
+      details: [
+        ['睡前', '作息大致固定，盡量在 01:00 前睡，以 07:00 起床回推，希望有約六小時睡眠。'],
+        ['起床', '甄試或學校事務帶來壓力時較容易早醒。有課時鬧鐘最多多響一次，沒課時可能延後四、五次。'],
+        ['重視的事', '曾用手錶記錄睡眠，現在較少看紀錄，主要依起床時的身體感受判斷睡得好不好。'],
+      ],
+    },
+    '004': {
+      label: 'P4', background: '設計碩二・男',
+      schedule: '約 01:00 入睡，平日 08:30、假日 09:00 起床',
+      details: [
+        ['睡前', '常側躺滑 Instagram。睡前用手邊的暖色燈，睡覺時喜歡全黑。'],
+        ['起床', '聽得到第一個鬧鐘，五分鐘後的第二個鬧鐘響便會起床。備考會打亂作息，但自述仍能順利入睡。'],
+        ['重視的事', '把睡覺當成休息與抒壓，沒記錄過睡眠。若行程允許，希望睡滿八小時。'],
+      ],
+    },
+    '005': {
+      label: 'P5', background: '電機系大四・男',
+      schedule: '忙時約 03:00 入睡，有早課 06:00 多起床，沒課約 09:00 離床',
+      details: [
+        ['睡前', '甄試、專題與考試集中時，常做報告到凌晨兩點多，上床後用手機看影片等睡意。床邊透光，夏天開冷氣較好入睡。'],
+        ['起床', '設多個鬧鐘，也設手機捷徑定時調大音量並播音樂。理想是午夜過後上床，假日約 08:00 自然醒來吃早餐。'],
+        ['重視的事', '較在意隔天有沒有精神。曾用 Apple Watch 對照夜醒、深睡與隔天精神，現在主要憑自身感受判斷。'],
+      ],
+    },
+  };
   const unconfirmed = {
     name: '原圖分數（量表名稱待確認）', source: '先前提供的截圖',
     rows: [['P1', 11, 10], ['P2', 13, 4], ['P3', 13, 8], ['P4', 6, 3], ['P5', 10, 5]],
@@ -58,7 +106,7 @@
     const cells = rows.map(([id, before, after]) => {
       const delta = after - before;
       return `<tr>
-        <th scope="row">${id}</th>
+        <th scope="row">${participantProfiles[id].label}<small class="assessment-questionnaire-id">${id}</small></th>
         <td>${bar(before, 'before')}${bar(after, 'after')}</td>
         <td><span class="assessment-change ${delta === 0 ? 'flat' : delta < 0 ? 'down' : 'up'}">${changeText(delta)}</span></td>
       </tr>`;
@@ -88,7 +136,7 @@
       </div>
       <table class="assessment-comparison" aria-label="${name}前後測分數比較">
         <thead><tr>
-          <th scope="col">問卷編號</th><th scope="col">前測與後測 <small>（${min}–${max} 分）</small></th><th scope="col">分數變化</th>
+          <th scope="col">參與者</th><th scope="col">前測與後測 <small>（${min}–${max} 分）</small></th><th scope="col">分數變化</th>
         </tr></thead>
         <tbody>${cells}</tbody>
       </table>
@@ -102,10 +150,15 @@
     const direction = (delta) => delta < 0 ? '下降' : delta > 0 ? '上升' : '持平';
     return depression.rows.map(([id, before, after]) => {
       const [powerBefore, powerAfter] = empowermentById.get(id);
+      const { label, background, schedule, details } = participantProfiles[id];
       const symptomDelta = after - before;
       const powerDelta = powerAfter - powerBefore;
       return `<article class="assessment-card assessment-person">
-        <h3>${id}</h3>
+        <header class="assessment-person-header">
+          <h3>${label}</h3><span>問卷 ${id}</span>
+        </header>
+        <p class="assessment-person-background">${background}</p>
+        <p class="assessment-person-schedule">${schedule}</p>
         <div class="assessment-person-score">
           <span>憂鬱症狀</span>
           <strong>${before} → ${after}</strong>
@@ -117,6 +170,10 @@
           <small>${changeText(powerDelta)}</small>
         </div>
         <p>自陳憂鬱症狀分數${direction(symptomDelta)}，權能分數${direction(powerDelta)}。</p>
+        <details class="assessment-profile">
+          <summary>前訪基本資料</summary>
+          <dl>${details.map(([heading, text]) => `<dt>${heading}</dt><dd>${text}</dd>`).join('')}</dl>
+        </details>
       </article>`;
     }).join('');
   }
