@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#2f7bff">
-  <title>甦醒航班｜內容審查台</title>
+  <title>Sleep Airline | Content review</title>
   <link rel="icon" type="image/svg+xml" href="/brand-logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,15 +18,15 @@
         <img class="brand-mark" src="/brand-logo.svg" alt="" aria-hidden="true">
         <div>
           <p class="eyebrow">Review Lab</p>
-          <h1>內容審查台</h1>
+          <h1>Content review</h1>
         </div>
       </div>
       <div class="mast-side">
         <span class="pill" id="account-pill" hidden></span>
-        <button type="button" class="ghost" id="btn-tour">功能介紹</button>
-        <button type="button" class="ghost" id="btn-logout" hidden>登出</button>
-        <span class="pill" id="store-pill">讀取中</span>
-        <a class="ghost" href="/">回主體驗</a>
+        <button type="button" class="ghost" id="btn-tour">Tour</button>
+        <button type="button" class="ghost" id="btn-logout" hidden>Sign out</button>
+        <span class="pill" id="store-pill">Loading</span>
+        <a class="ghost" href="/">Back to experience</a>
       </div>
     </header>
 
@@ -34,12 +34,12 @@
 
     <div class="board">
       <aside class="console pane" id="tour-console">
-        <div class="pane-head">生成內容</div>
+        <div class="pane-head">Generate content</div>
         <div class="console-strip">
           <section class="console-heading">
             <div class="dial-wrap">
               <div class="dial-ticks"></div>
-              <button type="button" class="dial" id="direction-dial" aria-label="航向旋鈕">
+              <button type="button" class="dial" id="direction-dial" aria-label="Heading dial">
                 <span class="dial-inner"></span>
                 <span class="dial-pointer" id="dial-pointer"></span>
                 <span class="dial-center">✈</span>
@@ -49,54 +49,54 @@
               <span class="cardinal s">S</span>
               <span class="cardinal w">W</span>
             </div>
-            <p class="readout"><strong id="direction-name">向東 · 090°</strong></p>
+            <p class="readout"><strong id="direction-name">East · 090°</strong></p>
           </section>
 
           <section class="console-sliders">
             <label class="slider-label" for="duration-bar">
-              <span>飛行時間</span>
-              <strong id="duration-readout">1 小時 30 分</strong>
+              <span>Flight duration</span>
+              <strong id="duration-readout">1 h 30 min</strong>
             </label>
             <input id="duration-bar" type="range" min="30" max="720" step="15" value="90">
             <label class="slider-label" for="hour-bar">
-              <span>降落當地時間</span>
-              <strong id="hour-readout">現在</strong>
+              <span>Local arrival time</span>
+              <strong id="hour-readout">Now</strong>
             </label>
             <input id="hour-bar" type="range" min="-1" max="23" step="1" value="-1">
-            <p class="origin-note" id="origin-note">下一班從臺北出發</p>
-            <p class="bearing-note" id="bearing-note">實際航向會顯示在地球儀上</p>
+            <p class="origin-note" id="origin-note">Next flight departs Taipei</p>
+            <p class="bearing-note" id="bearing-note">Actual heading appears on the globe</p>
           </section>
 
           <div class="globe-stage">
-            <canvas id="globe-canvas" width="700" height="1000" aria-label="預覽這次會飛到哪裡"></canvas>
-            <p class="globe-caption" id="globe-caption">臺北 → 預覽中</p>
+            <canvas id="globe-canvas" width="700" height="1000" aria-label="Preview the destination"></canvas>
+            <p class="globe-caption" id="globe-caption">Taipei → Previewing</p>
           </div>
 
           <div class="console-dock">
             <fieldset class="mode-switch">
-              <legend>這次要生成</legend>
+              <legend>Generate</legend>
               <div class="mode-options">
                 <label class="mode-option">
                   <input type="radio" name="generate-mode" value="text" checked>
-                  <span>生成文字</span>
+                  <span>Text</span>
                 </label>
                 <label class="mode-option">
                   <input type="radio" name="generate-mode" value="image">
-                  <span>文字＋圖片</span>
+                  <span>Text + image</span>
                 </label>
               </div>
             </fieldset>
-            <button type="button" class="primary" id="btn-flight">開始生成</button>
+            <button type="button" class="primary" id="btn-flight">Generate</button>
           </div>
         </div>
       </aside>
 
       <main class="sheet pane" id="tour-sheet">
         <div class="meta-row">
-          <h2 id="route-line">臺北出發 · 向東 · 1 小時 30 分</h2>
+          <h2 id="route-line">TaipeiDeparting · East · 1 h 30 min</h2>
           <div class="meta-tags">
-            <span class="chip" id="source-chip">手動生成</span>
-            <span id="sample-id">尚未生成</span>
+            <span class="chip" id="source-chip">Manual generation</span>
+            <span id="sample-id">Not generated yet</span>
           </div>
         </div>
 
@@ -104,24 +104,24 @@
           <article class="voice-card takeoff">
             <header>
               <small>Takeoff</small>
-              <h3>起飛廣播</h3>
+              <h3>Takeoff announcement</h3>
             </header>
-            <p class="copy" id="takeoff-copy">調整上方條件後開始生成。語音文字會顯示在這裡。</p>
+            <p class="copy" id="takeoff-copy">Set flight conditions above and generate. The announcement appears here.</p>
           </article>
           <article class="voice-card landing">
             <header>
               <small>Landing</small>
-              <h3>降落廣播</h3>
+              <h3>Arrival announcement</h3>
             </header>
-            <p class="copy" id="landing-copy">目的地會接著上一站，不會覆蓋舊的紀錄。</p>
+            <p class="copy" id="landing-copy">The destination continues from the previous stop; earlier records remain.</p>
           </article>
           <article class="picture">
             <header>
               <small>Scenery</small>
-              <h3>降落風景</h3>
+              <h3>Arrival view</h3>
             </header>
             <div class="image-frame" id="image-frame">
-              <p>選擇「文字＋圖片」時會一起生成風景。</p>
+              <p>Select Text + image to generate a landscape too.</p>
             </div>
             <p class="prompt" id="image-prompt" hidden></p>
           </article>
@@ -129,40 +129,40 @@
       </main>
 
       <aside class="ledger pane" id="tour-ledger">
-        <div class="pane-head">航班內容</div>
-        <div class="archive-switch" role="tablist" aria-label="真實飛行或手動生成">
+        <div class="pane-head">Flight content</div>
+        <div class="archive-switch" role="tablist" aria-label="Live flights or manual generation">
           <button type="button" class="archive-tab is-on" id="tab-live" data-archive="live" role="tab" aria-selected="true">
-            真實飛行 <span class="count" id="live-count">0</span>
+            Live flights <span class="count" id="live-count">0</span>
           </button>
           <button type="button" class="archive-tab" id="tab-lab" data-archive="lab" role="tab" aria-selected="false">
-            手動生成 <span class="count" id="lab-count">0</span>
+            Manual generation <span class="count" id="lab-count">0</span>
           </button>
         </div>
         <section class="archive is-on" id="archive-live">
-          <p class="hint">真實航班可直接評分與評論，也會校正之後的生成。</p>
+          <p class="hint">Rate and comment on actual flights to inform future generation.</p>
           <div class="sample-list" id="live-list"></div>
         </section>
         <section class="archive" id="archive-lab" hidden>
-          <p class="hint">審查台手動產的測試，按生成時間排列。</p>
+          <p class="hint">Manual test samples, sorted by creation time.</p>
           <div class="sample-list" id="sample-list"></div>
         </section>
       </aside>
 
       <aside class="judge pane" id="tour-judge">
-        <div class="pane-head">評分</div>
-        <div class="grades" role="radiogroup" aria-label="五級評分">
-          <button type="button" class="grade" data-score="1"><b>1</b><span>很差</span></button>
-          <button type="button" class="grade" data-score="2"><b>2</b><span>偏差</span></button>
-          <button type="button" class="grade is-on" data-score="3"><b>3</b><span>普通</span></button>
-          <button type="button" class="grade" data-score="4"><b>4</b><span>不錯</span></button>
-          <button type="button" class="grade" data-score="5"><b>5</b><span>很好</span></button>
+        <div class="pane-head">Rating</div>
+        <div class="grades" role="radiogroup" aria-label="Five-point rating">
+          <button type="button" class="grade" data-score="1"><b>1</b><span>Very poor</span></button>
+          <button type="button" class="grade" data-score="2"><b>2</b><span>Poor</span></button>
+          <button type="button" class="grade is-on" data-score="3"><b>3</b><span>Fair</span></button>
+          <button type="button" class="grade" data-score="4"><b>4</b><span>Good</span></button>
+          <button type="button" class="grade" data-score="5"><b>5</b><span>Very good</span></button>
         </div>
         <input id="text-score" type="hidden" value="3">
-        <div class="comments" id="comments">還沒有評論。</div>
+        <div class="comments" id="comments">No comments yet.</div>
         <div class="feedback">
-          <label class="feedback-label" for="comment">回饋</label>
-          <textarea id="comment" rows="4" maxlength="1200" placeholder="對這段語音／圖片的評論"></textarea>
-          <button type="button" class="primary" id="btn-comment">寫回</button>
+          <label class="feedback-label" for="comment">Feedback</label>
+          <textarea id="comment" rows="4" maxlength="1200" placeholder="Feedback on this announcement or image"></textarea>
+          <button type="button" class="primary" id="btn-comment">Save feedback</button>
         </div>
       </aside>
     </div>
@@ -170,18 +170,18 @@
   <div class="gate" id="review-gate">
     <form class="gate-card" id="login-form">
       <p class="eyebrow">Review Lab</p>
-      <h2>先登入審查帳號</h2>
-      <p class="gate-copy">評分與評論會記在這個帳號下面，換人不會互相蓋掉。伺服器會記住你，下次不用重填。</p>
-      <label>帳號<input id="login-account" name="account" maxlength="20" autocomplete="username" placeholder="你的帳號"></label>
-      <label>密碼<input id="login-password" name="password" type="password" maxlength="72" autocomplete="current-password" placeholder="至少 4 個字"></label>
-      <button type="submit" class="primary" id="btn-login">登入</button>
+      <h2>Sign in to review</h2>
+      <p class="gate-copy">Ratings and comments are saved under your account. The server remembers your session.</p>
+      <label>Account<input id="login-account" name="account" maxlength="20" autocomplete="username" placeholder="Your account"></label>
+      <label>Password<input id="login-password" name="password" type="password" maxlength="72" autocomplete="current-password" placeholder="At least 4 characters"></label>
+      <button type="submit" class="primary" id="btn-login">Sign in</button>
     </form>
     <form class="gate-card gate-register" id="register-form">
       <p class="eyebrow">New desk</p>
-      <h2>還沒有帳號？註冊</h2>
-      <label>帳號<input id="register-account" name="account" maxlength="20" autocomplete="username" placeholder="2–20 字，中英數或底線"></label>
-      <label>密碼<input id="register-password" name="password" type="password" maxlength="72" autocomplete="new-password" placeholder="至少 4 個字"></label>
-      <button type="submit" class="primary" id="btn-register">註冊並進入</button>
+      <h2>New here? Register</h2>
+      <label>Account<input id="register-account" name="account" maxlength="20" autocomplete="username" placeholder="2–20 letters, digits, Chinese characters or underscores"></label>
+      <label>Password<input id="register-password" name="password" type="password" maxlength="72" autocomplete="new-password" placeholder="At least 4 characters"></label>
+      <button type="submit" class="primary" id="btn-register">Register & continue</button>
       <p class="gate-hint" id="gate-hint"></p>
     </form>
   </div>
@@ -190,16 +190,16 @@
     <div class="tour-hole" id="tour-hole"></div>
     <div class="tour-card" id="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">
       <p class="tour-kicker" id="tour-step">1 / 5</p>
-      <h2 id="tour-title">上方可生成</h2>
-      <p id="tour-copy">設航向與時間，再按開始生成。</p>
+      <h2 id="tour-title">Generate above</h2>
+      <p id="tour-copy">Set heading and duration, then generate.</p>
       <div class="tour-actions">
-        <button type="button" class="ghost" id="tour-skip">跳過</button>
-        <button type="button" class="primary" id="tour-next">下一步</button>
+        <button type="button" class="ghost" id="tour-skip">Skip</button>
+        <button type="button" class="primary" id="tour-next">Next</button>
       </div>
     </div>
   </div>
   <script src="/vendor/d3.min.js"></script>
   <script src="/globe.js"></script>
-  <script src="/review.js?v=hub-13"></script>
+  <script src="/english-place-names.js"></script><script src="/review.js?v=en1"></script>
 </body>
 </html>

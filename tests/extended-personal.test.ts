@@ -308,3 +308,28 @@ test('travel updates use local rhythm without announcing the viewer clock', asyn
   const time=await generateMoment({...args,kind:'chat',source:{...source,text:'你那裡現在幾點？'},history:[previous]});
   assert.match(time.text,/^墨爾本・美國佛州現在 01:30/);
 });
+
+test('English chat answers the correct Melbourne location and time', async (t) => {
+  const now = Date.parse('2026-12-01T06:30:00Z');
+  t.mock.timers.enable({ apis: ['Date'], now });
+  const station: Station = {
+    id: 'en-florida', owner: 'you', member: 'Parallel self', name: '墨爾本', country: '美國',
+    timezone: 'America/New_York', lat: 28.08363, lon: -80.60811, arrived: now - 86400_000, origin: [121.5, 25],
+  };
+  const source: Message = {
+    id: 'en-question', owner: 'you', member: 'You', kind: 'human', channel: 'you',
+    station: station.id, text: 'What time is it there?', created: now,
+  };
+  const model = t.mock.method(OpenAI.prototype, 'post', async (_path: string, opts: { body: { messages: Array<{ content: string }> } }) => {
+    assert.match(opts.body.messages[0].content, /casual English/);
+    const context = JSON.parse(opts.body.messages[1].content);
+    assert.equal(context.placeName, 'Melbourne, Florida, USA');
+    assert.equal(context.localPeriod, 'late night');
+    assert.equal(context.clockAnswerProvided, true);
+    return { choices: [{ message: { content: JSON.stringify({ text: '', scene: null }) } }] };
+  });
+  const args = { station, source, kind: 'chat', channel: 'you', history: [], replay: true, locale: 'en' as const };
+  assert.match((await generateMoment(args)).text, /01:30 local time in Melbourne, Florida, USA/);
+  assert.equal((await generateMoment({...args, source:{...source,text:'Where are you?'}})).text, 'I am in Melbourne, Florida, USA.');
+  assert.equal(model.mock.callCount(), 1);
+});

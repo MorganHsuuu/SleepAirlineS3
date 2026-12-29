@@ -197,14 +197,14 @@ test('plots five mood levels by landing time and leaves gaps in the survey', () 
   assert.equal(points[0].minute, 1440 + 8 * 60);
   assert.ok(journeys.slice(0, 4).every((journey) => !journey.points.length));
   const html = TrackingMood.renderRows(chart, journeys)[4];
-  assert.match(html, /aria-label="P5 降落心情"/);
+  assert.match(html, /aria-label="P5 Arrival mood"/);
   assert.equal((html.match(/class="mood-gap"/g) || []).length, 4);
-  assert.match(html, /難過 0 分/);
+  assert.match(html, /Sad 0 pts/);
 });
 
 test('maps heading keys and country names for the boarding pass', () => {
-  assert.equal(TrackingChart.headingLabel('eastbound'), '向東 090°');
-  assert.equal(TrackingChart.headingLabel('northwest'), '西北 315°');
+  assert.equal(TrackingChart.headingLabel('eastbound'), 'East 090°');
+  assert.equal(TrackingChart.headingLabel('northwest'), 'Northwest 315°');
   assert.equal(TrackingChart.headingLabel('auto'), '—');
   assert.equal(TrackingChart.countryFlag('Naga, Philippines'), '🇵🇭');
   assert.equal(TrackingChart.countryFlag('樂蜀, 埃及'), '🇪🇬');

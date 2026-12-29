@@ -56,7 +56,7 @@ class WifiHttpTests(unittest.TestCase):
                 self.assertEqual(response.status, 202)
     def test_phone_form_contains_multiple_network_ui_and_does_not_embed_secrets(self):
         with urlopen(self.url + '/setup') as response: page = response.read().decode()
-        self.assertIn('新增另一組 Wi-Fi', page); self.assertIn('已儲存', page)
+        self.assertIn('Add another Wi-Fi network', page); self.assertIn('Save your home Wi-Fi', page)
         self.assertNotIn(self.kiosk.state['setupCode'], page)
         self.assertIn('setInterval(checkStatus', page)
 

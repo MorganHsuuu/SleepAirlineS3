@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1821">
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="same-origin">
-  <title>我的旅程｜Sleep Airline V3 Extended</title>
+  <title>My journey｜Sleep Airline V3 Extended</title>
   <link rel="icon" href="/images/favicon-32.png">
   <link rel="stylesheet" href="/extended/extended.css">
   <script src="/vendor/d3.min.js" defer></script>
-  <script src="/extended/globe.js" defer></script>
+  <script src="/english-place-names.js" defer></script><script src="/extended/globe.js?v=en1" defer></script>
   <link rel="stylesheet" href="/extended/flight/replay.css">
-  <script src="/extended/flight/replay.js" defer></script>
+  <script src="/extended/flight/replay.js?v=en1" defer></script>
 </head>
 <body class="replay" data-theme="night">
   <svg class="symbol-bank" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -45,30 +45,30 @@
       <span>Sleep Airline<small>V3 / EXTENDED</small></span>
     </a>
     <div class="top-actions">
-    <button type="button" class="glass pill" id="account" disabled><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span>連接旅程</span></button>
-    <button type="button" class="glass pill" id="researcher-switch" hidden>切換乘客</button>
-    <button id="theme" type="button" class="glass circle" aria-label="切換日航配色"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></button>
+    <button type="button" class="glass pill" id="account" disabled><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span>Connect journey</span></button>
+    <button type="button" class="glass pill" id="researcher-switch" hidden>Switch passenger</button>
+    <button id="theme" type="button" class="glass circle" aria-label="Switch to day mode"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg></button>
     </div>
   </header>
   <main class="journey">
     <section class="map-area" aria-labelledby="headline">
       <div class="replay-map-heading">
-        <h1 id="headline">旅程軌跡</h1><p>點國家看窗景</p>
-        <div class="position-key" role="group" aria-label="旅客位置">
-          <button id="focus-taipei" type="button" class="glass pill position-home" aria-label="查看你的位置，台北"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span>你 · 台北</span></button>
-          <button id="focus-parallel" type="button" class="glass pill position-parallel" aria-label="查看平行的你的位置" disabled><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg><span id="parallel-position">平行的你</span></button>
+        <h1 id="headline">Journey trail</h1><p>Tap a country to view the window</p>
+        <div class="position-key" role="group" aria-label="Traveller locations">
+          <button id="focus-taipei" type="button" class="glass pill position-home" aria-label="View your location, Taipei"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span>You · Taipei</span></button>
+          <button id="focus-parallel" type="button" class="glass pill position-parallel" aria-label="View your parallel self" disabled><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg><span id="parallel-position">Parallel you</span></button>
         </div>
       </div>
       <div class="world-wrap">
         <div id="world" class="world">
-          <canvas id="earth" role="img" aria-label="降落軌跡，可拖曳旋轉地球，點國家看窗景"></canvas>
+          <canvas id="earth" role="img" aria-label="Arrival trail. Drag to rotate the globe; tap a country to see the view."></canvas>
           <div id="pins" class="pins"></div>
-          <span class="globe-position position-home" id="position-taipei" aria-hidden="true" hidden><span>你 · 台北</span></span>
-          <span class="globe-position position-parallel" id="position-parallel" aria-hidden="true" hidden><span>平行的你</span></span>
+          <span class="globe-position position-home" id="position-taipei" aria-hidden="true" hidden><span>You · Taipei</span></span>
+          <span class="globe-position position-parallel" id="position-parallel" aria-hidden="true" hidden><span>Parallel you</span></span>
           <span id="route-aircraft" class="route-aircraft" aria-hidden="true" hidden><svg class="aircraft-icon"><use href="#i-flight-aircraft"/></svg></span>
           <button type="button" id="map-note" class="glass map-note" hidden></button>
           <div id="country-window" class="country-window" hidden>
-            <button type="button" id="country-window-expand" class="window-rim" aria-label="放大舷窗" title="放大舷窗">
+            <button type="button" id="country-window-expand" class="window-rim" aria-label="Expand window" title="Expand window">
               <span class="window-pane">
                 <span class="window-view" id="country-window-view"></span>
                 <span id="country-window-status" role="status"></span>
@@ -76,29 +76,29 @@
             </button>
           </div>
         </div>
-        <div class="map-controls" aria-label="地球控制">
-          <button type="button" class="glass circle" data-globe="in" aria-label="放大" title="放大"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
-          <button type="button" class="glass circle" data-globe="out" aria-label="縮小" title="縮小"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
-          <button type="button" class="glass circle" id="trail-latest" aria-label="回到最新降落" title="回到最新降落" disabled><svg class="icon" aria-hidden="true"><use href="#i-focus"/></svg></button>
+        <div class="map-controls" aria-label="Globe controls">
+          <button type="button" class="glass circle" data-globe="in" aria-label="Zoom in" title="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <button type="button" class="glass circle" data-globe="out" aria-label="Zoom out" title="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <button type="button" class="glass circle" id="trail-latest" aria-label="Latest arrival" title="Latest arrival" disabled><svg class="icon" aria-hidden="true"><use href="#i-focus"/></svg></button>
         </div>
       </div>
       <div class="trail-control glass" id="journey-timeline">
         <div class="trail-heading">
           <svg class="aircraft-icon trail-plane-icon" aria-hidden="true"><use href="#i-flight-aircraft"/></svg>
-          <div><strong id="trail-place">正在讀取航跡…</strong><span id="trail-time"></span></div>
-          <button type="button" id="trail-photo" class="glass circle" aria-label="查看這站的舷窗景色" title="舷窗景色" hidden><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg></button>
+          <div><strong id="trail-place">Loading journey trail…</strong><span id="trail-time"></span></div>
+          <button type="button" id="trail-photo" class="glass circle" aria-label="View this arrival window" title="Window view" hidden><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg></button>
         </div>
         <div class="trail-scrubber" id="trail-scrubber">
           <div class="trail-rail" aria-hidden="true"><div id="trail-ticks"></div></div>
           <span class="trail-thumb" id="trail-thumb" aria-hidden="true" hidden><svg class="aircraft-icon"><use href="#i-flight-aircraft"/></svg></span>
-          <input type="range" id="trail-slider" min="0" max="0" value="0" step="0.01" aria-label="飛行回放時間軸" disabled>
+          <input type="range" id="trail-slider" min="0" max="0" value="0" step="0.01" aria-label="Flight playback timeline" disabled>
         </div>
         <div class="trail-dates">
           <span id="trail-start"></span>
           <div class="trail-transport">
-            <button type="button" id="trail-prev" class="glass circle trail-step" aria-label="上一趟航程" title="上一趟航程" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
-            <button type="button" id="trail-play" class="glass pill" aria-controls="world" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>播放全程</span></button>
-            <button type="button" id="trail-next" class="glass circle trail-step" aria-label="下一趟航程" title="下一趟航程" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
+            <button type="button" id="trail-prev" class="glass circle trail-step" aria-label="Previous flight" title="Previous flight" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+            <button type="button" id="trail-play" class="glass pill" aria-controls="world" disabled><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span>Play journey</span></button>
+            <button type="button" id="trail-next" class="glass circle trail-step" aria-label="Next flight" title="Next flight" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
           </div>
           <span id="trail-end"></span>
         </div>
@@ -109,74 +109,74 @@
       <header class="chat-head">
         <span class="avatar head-avatar"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg></span>
         <div class="chat-head-text">
-          <h2 id="chat-title">平行的自己</h2>
-          <p id="chat-place">正在連接旅程…</p>
+          <h2 id="chat-title">Parallel self</h2>
+          <p id="chat-place">Connecting journey…</p>
           <div class="replay-local-details"><time id="replay-local-time" hidden></time><span id="replay-stay" hidden></span></div>
         </div>
-        <button type="button" id="replay-share" class="glass circle" aria-label="主動分享" aria-pressed="true" title="主動分享" disabled><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg></button>
+        <button type="button" id="replay-share" class="glass circle" aria-label="Automatic updates" aria-pressed="true" title="Automatic updates" disabled><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg></button>
       </header>
-      <div class="chat-scroll" id="chat-scroll" tabindex="0" aria-label="連續對話">
-        <button type="button" id="older-chat" class="glass pill quick" hidden>載入更早的對話</button>
-        <div class="messages" id="replay-messages" role="log" aria-live="polite" aria-label="聊天訊息"></div>
+      <div class="chat-scroll" id="chat-scroll" tabindex="0" aria-label="Ongoing conversation">
+        <button type="button" id="older-chat" class="glass pill quick" hidden>Load earlier messages</button>
+        <div class="messages" id="replay-messages" role="log" aria-live="polite" aria-label="Chat messages"></div>
       </div>
       <div class="chat-bottom">
         <div class="quick-row">
-          <button type="button" id="note-open" class="glass pill quick" disabled><svg class="icon" aria-hidden="true"><use href="#i-note"/></svg> 降落筆記</button>
-          <button type="button" id="replay-ask" class="glass pill quick" disabled><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg> 你在幹嘛？</button>
-          <button type="button" id="replay-photo" class="glass pill quick" disabled><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg> 傳張照片</button>
+          <button type="button" id="note-open" class="glass pill quick" disabled><svg class="icon" aria-hidden="true"><use href="#i-note"/></svg> Arrival note</button>
+          <button type="button" id="replay-ask" class="glass pill quick" disabled><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg> What are you up to?</button>
+          <button type="button" id="replay-photo" class="glass pill quick" disabled><svg class="icon" aria-hidden="true"><use href="#i-photo"/></svg> Send a photo</button>
         </div>
         <form id="replay-composer" class="composer">
-          <input id="replay-message" aria-label="寫給平行的自己" placeholder="寫給旅行中的你…" maxlength="400" autocomplete="off" disabled>
-          <button type="submit" class="send circle" id="replay-send" aria-label="送出訊息" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+          <input id="replay-message" aria-label="Write to your parallel self" placeholder="Write to your travelling self…" maxlength="400" autocomplete="off" disabled>
+          <button type="submit" class="send circle" id="replay-send" aria-label="Send message" disabled><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button>
         </form>
         <div class="feedback" id="replay-chat-feedback" role="status"></div>
-        <button type="button" id="replay-reload-history" class="glass pill quick" hidden>重新載入對話</button>
+        <button type="button" id="replay-reload-history" class="glass pill quick" hidden>Reload conversation</button>
       </div>
     </section>
   </main>
   <dialog id="login" class="glass dialog">
     <form id="login-form">
-      <button type="button" class="circle close" data-close="login" aria-label="關閉"><svg class="icon"><use href="#i-close"/></svg></button>
-      <h2>連接你的旅程</h2>
-      <label>旅客編號<input name="passenger" autocomplete="username" required maxlength="48" placeholder="PAX-…"></label>
-      <label>姓名<input name="name" autocomplete="name" required maxlength="80" placeholder="輸入登記的姓名"></label>
+      <button type="button" class="circle close" data-close="login" aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button>
+      <h2>Connect your journey</h2>
+      <label>Passenger ID<input name="passenger" autocomplete="username" required maxlength="48" placeholder="PAX-…"></label>
+      <label>Name<input name="name" autocomplete="name" required maxlength="80" placeholder="Enter registered name"></label>
       <p class="feedback" id="login-feedback" role="status"></p>
-      <button type="submit" class="primary pill">登入旅程 <svg class="icon"><use href="#i-arrow"/></svg></button>
-      <button type="button" class="glass pill" id="researcher-open" hidden>研發者登入</button>
+      <button type="submit" class="primary pill">Sign in <svg class="icon"><use href="#i-arrow"/></svg></button>
+      <button type="button" class="glass pill" id="researcher-open" hidden>Researcher login</button>
     </form>
   </dialog>
   <dialog id="researcher" class="glass dialog">
-    <button type="button" class="circle close" data-close="researcher" aria-label="關閉"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-    <h2>研發者查閱</h2>
+    <button type="button" class="circle close" data-close="researcher" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    <h2>Researcher access</h2>
     <form id="researcher-login">
-      <label>研發者密碼<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
-      <button type="submit" class="primary pill">登入</button>
+      <label>Researcher password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <button type="submit" class="primary pill">Sign in</button>
     </form>
     <div id="researcher-select" hidden>
-      <label for="researcher-passenger">選擇乘客</label>
-      <select id="researcher-passenger" disabled><option value="">載入乘客名單…</option></select>
-      <button type="button" id="researcher-retry" class="glass pill quick" hidden>重試</button>
+      <label for="researcher-passenger">Choose passenger</label>
+      <select id="researcher-passenger" disabled><option value="">Loading passengers…</option></select>
+      <button type="button" id="researcher-retry" class="glass pill quick" hidden>Retry</button>
     </div>
     <p class="feedback" id="researcher-feedback" role="status"></p>
   </dialog>
   <dialog id="note" class="glass dialog">
     <form id="note-form">
-      <button type="button" class="circle close" data-close="note" aria-label="關閉"><svg class="icon"><use href="#i-close"/></svg></button>
-      <h2><svg class="icon"><use href="#i-note"/></svg> 降落筆記</h2>
+      <button type="button" class="circle close" data-close="note" aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button>
+      <h2><svg class="icon"><use href="#i-note"/></svg> Arrival note</h2>
       <p id="note-destination"></p>
-      <label for="note-text" id="note-label">想記下什麼？</label>
-      <textarea id="note-text" maxlength="1200" rows="6" placeholder="今天降落後，有什麼想記住？"></textarea>
-      <p id="note-help">分身會參考這則筆記，接續你的旅程。</p>
+      <label for="note-text" id="note-label">What would you like to remember?</label>
+      <textarea id="note-text" maxlength="1200" rows="6" placeholder="What would you like to remember from today?"></textarea>
+      <p id="note-help">Your parallel self can refer to this note as the journey continues.</p>
       <p class="feedback" id="note-feedback" role="status"></p>
-      <button type="submit" class="primary pill"><svg class="icon"><use href="#i-check"/></svg> 儲存筆記</button>
+      <button type="submit" class="primary pill"><svg class="icon"><use href="#i-check"/></svg> Save note</button>
     </form>
   </dialog>
   <dialog id="lightbox" class="lightbox">
-    <button type="button" class="glass circle close" data-close="lightbox" aria-label="關閉照片"><svg class="icon"><use href="#i-close"/></svg></button>
-    <img alt="完整的旅行照片" id="lightbox-image">
+    <button type="button" class="glass circle close" data-close="lightbox" aria-label="Close photo"><svg class="icon"><use href="#i-close"/></svg></button>
+    <img alt="Full travel photo" id="lightbox-image">
     <div class="window-caption" id="lightbox-landing" hidden>
       <div><h2 id="country-window-title"></h2><p id="country-window-date"></p></div>
-      <button id="window-note" class="glass pill quick" type="button">查看筆記</button>
+      <button id="window-note" class="glass pill quick" type="button">View note</button>
     </div>
   </dialog>
 </body>

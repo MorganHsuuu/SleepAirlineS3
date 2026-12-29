@@ -1,17 +1,17 @@
 'use strict';
 
 const directions = [
-  { key: 'northbound', name: '向北', angle: 0 },
-  { key: 'northeast', name: '東北', angle: 45 },
-  { key: 'eastbound', name: '向東', angle: 90 },
-  { key: 'southeast', name: '東南', angle: 135 },
-  { key: 'southbound', name: '向南', angle: 180 },
-  { key: 'southwest', name: '西南', angle: 225 },
-  { key: 'westbound', name: '向西', angle: 270 },
-  { key: 'northwest', name: '西北', angle: 315 },
+  { key: 'northbound', name: 'North', angle: 0 },
+  { key: 'northeast', name: 'Northeast', angle: 45 },
+  { key: 'eastbound', name: 'East', angle: 90 },
+  { key: 'southeast', name: 'Southeast', angle: 135 },
+  { key: 'southbound', name: 'South', angle: 180 },
+  { key: 'southwest', name: 'Southwest', angle: 225 },
+  { key: 'westbound', name: 'West', angle: 270 },
+  { key: 'northwest', name: 'Northwest', angle: 315 },
 ];
 
-const GRADE_LABELS = ['', '很差', '偏差', '普通', '不錯', '很好'];
+const GRADE_LABELS = ['', 'Very poor', 'Poor', 'Fair', 'Good', 'Very good'];
 
 function toStoredScore(grade) {
   const n = Math.max(1, Math.min(5, Math.round(Number(grade) || 3)));
@@ -26,17 +26,17 @@ function fromStoredScore(score) {
 }
 
 function gradeLabel(grade) {
-  return GRADE_LABELS[grade] || '普通';
+  return GRADE_LABELS[grade] || 'Fair';
 }
 
 const hourLabels = [
-  [5, '當地深夜'],
-  [8, '當地黎明'],
-  [11, '當地清晨'],
-  [16, '當地午後'],
-  [18, '當地傍晚'],
-  [20, '當地黃昏'],
-  [24, '當地夜晚'],
+  [5, 'Late night'],
+  [8, 'Dawn'],
+  [11, 'Early morning'],
+  [16, 'Afternoon'],
+  [18, 'Evening'],
+  [20, 'Dusk'],
+  [24, 'Night'],
 ];
 
 const $ = (id) => document.getElementById(id);
@@ -73,21 +73,21 @@ function escapeHtml(value) {
 
 function shortPlace(name) {
   const text = String(name || '').trim();
-  return text.split(',')[0].trim() || text || '臺北';
+  return (window.SleepEnglishPlace?.(text) || text).split(',')[0].trim() || text || 'Taipei';
 }
 
 function formatDuration(minutes) {
   const safe = Math.max(30, Math.min(720, Number(minutes) || 90));
   const hours = Math.floor(safe / 60);
   const rest = safe % 60;
-  if (!hours) return `${safe} 分鐘`;
-  if (!rest) return `${hours} 小時`;
-  return `${hours} 小時 ${rest} 分`;
+  if (!hours) return `${safe} min`;
+  if (!rest) return `${hours} h`;
+  return `${hours} h ${rest} min`;
 }
 
 function hourLabel(hour) {
-  if (hour < 0) return '現在';
-  const tag = hourLabels.find(([limit]) => hour < limit)?.[1] || '當地夜晚';
+  if (hour < 0) return 'Now';
+  const tag = hourLabels.find(([limit]) => hour < limit)?.[1] || 'Night';
   return `${String(hour).padStart(2, '0')}:00 · ${tag}`;
 }
 
@@ -100,12 +100,12 @@ function chainOriginLocation() {
 }
 
 function originLabel() {
-  return shortPlace(chainOriginLocation() || '臺北');
+  return shortPlace(chainOriginLocation() || 'Taipei');
 }
 
 let scenerySeq = 0;
 
-function showSceneryLoading(message = '窗外漸漸亮了起來…') {
+function showSceneryLoading(message = 'The view is coming into focus…') {
   const frame = $('image-frame');
   scenerySeq += 1;
   frame.classList.add('is-loading');
@@ -124,9 +124,9 @@ function paintScenery(src, emptyMessage) {
   const veil = document.createElement('div');
   veil.className = 'image-veil';
   veil.setAttribute('aria-busy', 'true');
-  veil.innerHTML = '<span>窗外漸漸亮了起來…</span>';
+  veil.innerHTML = '<span>The view is coming into focus…</span>';
   const img = document.createElement('img');
-  img.alt = '降落風景';
+  img.alt = 'Arrival view';
   const reveal = () => {
     if (seq !== scenerySeq) return;
     img.dataset.ok = '1';
@@ -142,7 +142,7 @@ function paintScenery(src, emptyMessage) {
   img.onerror = () => {
     if (seq !== scenerySeq) return;
     frame.classList.remove('is-loading');
-    frame.innerHTML = '<p>這筆還沒有風景圖，或圖片暫時無法載入。</p>';
+    frame.innerHTML = '<p>No arrival image is available for this record.</p>';
   };
   frame.replaceChildren(img, veil);
   img.src = src;
@@ -169,11 +169,11 @@ function paintControls() {
   $('duration-readout').textContent = formatDuration(minutes);
   const hour = Number($('hour-bar').value);
   $('hour-readout').textContent = hourLabel(hour);
-  $('origin-note').textContent = `下一班從${originLabel()}接著飛`;
+  $('origin-note').textContent = `Next flight departs ${originLabel()}`;
   if (!state.sampleId) {
-    const dest = state.preview?.to?.name || '預覽中';
+    const dest = state.preview?.to?.name || 'Previewing';
     $('route-line').textContent = [
-      `${originLabel()}出發`,
+      `${originLabel()}Departing`,
       dir.name,
       formatDuration(minutes),
       hourLabel(hour),
@@ -209,7 +209,7 @@ function setArchive(kind) {
 function paintImagePrompt(text) {
   const el = $('image-prompt');
   const prompt = String(text || '').trim();
-  el.textContent = prompt ? `生圖 prompt　${prompt}` : '';
+  el.textContent = prompt ? `Image prompt　${prompt}` : '';
   el.hidden = !prompt;
 }
 
@@ -234,13 +234,13 @@ function formatWhen(iso) {
   const t = new Date(iso).getTime();
   if (!Number.isFinite(t)) return '';
   const mins = Math.max(0, Math.round((Date.now() - t) / 60000));
-  if (mins < 1) return '剛剛';
-  if (mins < 60) return `${mins} 分鐘前`;
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} min ago`;
   const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours} 小時前`;
+  if (hours < 24) return `${hours} h ago`;
   const days = Math.round(hours / 24);
-  if (days < 7) return `${days} 天前`;
-  return new Date(t).toLocaleString('zh-Hant', {
+  if (days < 7) return `${days} days ago`;
+  return new Date(t).toLocaleString('en-US', {
     month: 'numeric',
     day: 'numeric',
     hour: '2-digit',
@@ -255,22 +255,22 @@ function recordWhen(sample) {
 function renderRecordButton(sample, kind) {
   const dir = directions.find((item) => item.key === sample.routeDirection)?.name || '';
   const active = sample.sampleId === state.sampleId && state.source === kind ? ' active' : '';
-  const from = shortPlace(sample.departureLocation || '臺北');
-  const to = shortPlace(sample.arrivalLocation || '尚未降落');
+  const from = shortPlace(sample.departureLocation || 'Taipei');
+  const to = shortPlace(sample.arrivalLocation || 'Not landed');
   const bits = [];
-  if (sample.hasImage || sample.imageUrl) bits.push('<em class="ok">有圖</em>');
-  else bits.push('<em class="warn">沒圖</em>');
-  if (!sample.takeoffBroadcast) bits.push('<em class="warn">缺起飛</em>');
-  if (!sample.landingBroadcast) bits.push('<em class="warn">缺降落</em>');
-  if (kind === 'live' && sample.phase === 'in_flight') bits.push('飛行中');
+  if (sample.hasImage || sample.imageUrl) bits.push('<em class="ok">Image</em>');
+  else bits.push('<em class="warn">No image</em>');
+  if (!sample.takeoffBroadcast) bits.push('<em class="warn">No takeoff text</em>');
+  if (!sample.landingBroadcast) bits.push('<em class="warn">No arrival text</em>');
+  if (kind === 'live' && sample.phase === 'in_flight') bits.push('In flight');
   if (dir) bits.push(escapeHtml(dir));
   if (sample.durationMinutes) bits.push(escapeHtml(formatDuration(sample.durationMinutes)));
   if (sample.myScore != null) {
     const grade = fromStoredScore(sample.myScore);
-    bits.push(`<em class="${grade >= 4 ? 'ok' : grade <= 2 ? 'warn' : ''}">我的${grade}分</em>`);
+    bits.push(`<em class="${grade >= 4 ? 'ok' : grade <= 2 ? 'warn' : ''}">My rating: ${grade}</em>`);
   }
-  else if ((sample.ratings || []).some((item) => item.score != null)) bits.push('有評分');
-  if (sample.comments) bits.push('有評論');
+  else if ((sample.ratings || []).some((item) => item.score != null)) bits.push('Rated');
+  if (sample.comments) bits.push('Commented');
   const when = recordWhen(sample);
   if (when) bits.push(escapeHtml(when));
   return `<button type="button" class="sample-item${active}" data-id="${escapeHtml(sample.sampleId)}" data-source="${kind}">
@@ -285,31 +285,31 @@ function renderSample(sample) {
   state.source = sample.source === 'live' ? 'live' : 'lab';
   const dir = directions.find((item) => item.key === sample.routeDirection) || currentDirection();
   const hour = sample.landingHour == null ? -1 : Number(sample.landingHour);
-  $('source-chip').textContent = state.source === 'live' ? '真實飛行' : '手動生成';
+  $('source-chip').textContent = state.source === 'live' ? 'Live flights' : 'Manual generation';
   $('source-chip').className = state.source === 'live' ? 'chip live' : 'chip';
   $('sample-id').textContent = sample.sampleId;
   $('route-line').textContent = [
-    `${shortPlace(sample.departureLocation || '臺北')} → ${shortPlace(sample.arrivalLocation || dir.name)}`,
+    `${shortPlace(sample.departureLocation || 'Taipei')} → ${shortPlace(sample.arrivalLocation || dir.name)}`,
     sample.durationMinutes ? formatDuration(sample.durationMinutes) : '',
     state.source === 'lab' ? hourLabel(hour) : (sample.passengerName || ''),
   ].filter(Boolean).join(' · ');
-  $('takeoff-copy').textContent = sample.takeoffBroadcast || '還沒有起飛文字。';
-  $('landing-copy').textContent = sample.landingBroadcast || '還沒有降落文字。';
+  $('takeoff-copy').textContent = sample.takeoffBroadcast || 'No takeoff text yet.';
+  $('landing-copy').textContent = sample.landingBroadcast || 'No arrival text yet.';
   paintImagePrompt(sample.imagePrompt);
   paintScenery(
     sampleImageSrc(sample),
     state.source === 'live'
-      ? '這班真實飛行還沒有降落風景。'
-      : '選擇「文字＋圖片」時會一起生成風景。',
+      ? 'This flight has no arrival view yet.'
+      : 'Select Text + image to generate a landscape too.',
   );
   renderComments(sample);
   $('text-score').value = String(fromStoredScore(sample.myScore));
   paintScoreReadout();
   $('comment').placeholder = state.account
-    ? `以 @${state.account} 寫評論`
-    : '對這段語音／圖片的評論';
+    ? `Comment as @${state.account}`
+    : 'Feedback on this announcement or image';
   $('btn-comment').disabled = state.busy;
-  $('origin-note').textContent = `下一班從${originLabel()}接著飛`;
+  $('origin-note').textContent = `Next flight departs ${originLabel()}`;
   setArchive(state.source);
   renderList();
   void fillLivePrompt(sample);
@@ -318,9 +318,9 @@ function renderSample(sample) {
 function pendingCardHtml() {
   const pending = state.pending;
   if (!pending) return '';
-  const job = pending.includeImage ? '文字與圖片運算中' : '文字運算中';
+  const job = pending.includeImage ? 'Generating text and image' : 'Generating text';
   return `<div class="sample-item is-pending" aria-busy="true">
-      <strong>${escapeHtml(pending.from)} → <span class="pending-to">新目的地</span></strong>
+      <strong>${escapeHtml(pending.from)} → <span class="pending-to">New destination</span></strong>
       <small><span class="pending-dot" aria-hidden="true"></span>${escapeHtml(job)} · ${escapeHtml(pending.dir)} · ${escapeHtml(pending.duration)}</small>
     </div>`;
 }
@@ -333,15 +333,15 @@ function startPending(includeImage) {
     includeImage,
   };
   setArchive('lab');
-  $('source-chip').textContent = '生成中';
+  $('source-chip').textContent = 'Generating';
   $('source-chip').className = 'chip pending';
-  $('sample-id').textContent = '運算中';
-  $('route-line').textContent = `${state.pending.from} → 新目的地運算中 · ${state.pending.dir} · ${state.pending.duration}`;
-  $('takeoff-copy').innerHTML = '<span class="copy-pending">起飛廣播正在寫…</span>';
-  $('landing-copy').innerHTML = '<span class="copy-pending">降落廣播正在寫…</span>';
+  $('sample-id').textContent = 'Processing';
+  $('route-line').textContent = `${state.pending.from} → New destinationProcessing · ${state.pending.dir} · ${state.pending.duration}`;
+  $('takeoff-copy').innerHTML = '<span class="copy-pending">Writing takeoff announcement…</span>';
+  $('landing-copy').innerHTML = '<span class="copy-pending">Writing arrival announcement…</span>';
   paintImagePrompt('');
-  if (includeImage) showSceneryLoading('風景正在生成…');
-  else paintScenery('', '這次只生成文字。');
+  if (includeImage) showSceneryLoading('Generating arrival view…');
+  else paintScenery('', 'Text only for this sample.');
   renderList();
   $('sample-list').scrollTop = 0;
 }
@@ -355,11 +355,11 @@ function renderList(flightsError = '') {
   $('lab-count').textContent = String(state.samples.length + (state.pending ? 1 : 0));
   liveBox.innerHTML = state.flights.length
     ? state.flights.map((item) => renderRecordButton(item, 'live')).join('')
-    : `<p class="hint">${escapeHtml(flightsError || '還沒有從 Flight Log 讀到航班。')}</p>`;
+    : `<p class="hint">${escapeHtml(flightsError || 'No flights read from Flight Log yet.')}</p>`;
   if (pending || state.samples.length) {
     labBox.innerHTML = `${pending}${state.samples.map((item) => renderRecordButton(item, 'lab')).join('')}`;
   } else {
-    labBox.innerHTML = '<p class="hint">生成第一筆後會出現在這裡。</p>';
+    labBox.innerHTML = '<p class="hint">Your first generated sample will appear here.</p>';
   }
 }
 
@@ -379,12 +379,12 @@ function applyStore(review) {
   const pill = $('store-pill');
   const banner = $('store-banner');
   if (review?.ready) {
-    pill.textContent = '已接審查庫';
+    pill.textContent = 'Review database connected';
     pill.className = 'pill ok';
     banner.hidden = true;
     return;
   }
-  pill.textContent = review?.mode === 'memory' ? '記憶體暫存' : '尚未接庫';
+  pill.textContent = review?.mode === 'memory' ? 'In-memory storage' : 'Database disconnected';
   pill.className = 'pill warn';
   banner.hidden = !review?.hint;
   banner.textContent = review?.hint || '';
@@ -405,7 +405,7 @@ function hopCaption(route) {
 
 function paintBearing(route, chosenName) {
   if (!route || route.bearing == null) {
-    $('bearing-note').textContent = '實際航向會顯示在地球儀上';
+    $('bearing-note').textContent = 'Actual heading appears on the globe';
     return;
   }
   const deg = String(Math.round(route.bearing)).padStart(3, '0');
@@ -413,8 +413,8 @@ function paintBearing(route, chosenName) {
   const chosen = chosenName || currentDirection().name;
   const same = actual === chosen;
   $('bearing-note').textContent = same
-    ? `實際出發航向 ${deg}°，與旋鈕「${chosen}」相符`
-    : `實際出發航向 ${deg}° ${actual}，旋鈕是「${chosen}」`;
+    ? `Actual heading ${deg}° matches ${chosen}`
+    : `Actual heading ${deg}° ${actual}; dial: ${chosen}`;
 }
 
 async function drawGlobe(route, progress = 1) {
@@ -447,13 +447,13 @@ async function loadHop(fromLocation, toLocation) {
     });
     const res = await fetch(`/api/review/preview?${params}`);
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || '航線載入失敗');
+    if (!res.ok) throw new Error(data.error || 'Could not load route');
     drawGlobe(data.route, 1);
     const sample = state.samples.find((item) => item.sampleId === state.sampleId);
     const dir = directions.find((item) => item.key === sample?.routeDirection)?.name;
     paintBearing(data.route, dir);
   } catch {
-    $('globe-caption').textContent = '航線暫時無法載入';
+    $('globe-caption').textContent = 'Route unavailable';
   }
 }
 
@@ -473,11 +473,11 @@ async function loadPreview() {
     });
     const res = await fetch(`/api/review/preview?${params}`);
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || '預覽失敗');
+    if (!res.ok) throw new Error(data.error || 'Preview failed');
     state.preview = data.route;
     if (!state.sampleId) {
       $('route-line').textContent = [
-        `${originLabel()}出發`,
+        `${originLabel()}Departing`,
         currentDirection().name,
         formatDuration(Number($('duration-bar').value)),
         hourLabel(Number($('hour-bar').value)),
@@ -486,7 +486,7 @@ async function loadPreview() {
     }
     drawGlobe(data.route, 1);
   } catch {
-    $('globe-caption').textContent = '航線預覽暫時無法載入';
+    $('globe-caption').textContent = 'Route preview unavailable';
   }
 }
 
@@ -494,14 +494,14 @@ async function loadSamples() {
   try {
     const res = await fetch('/api/review/samples');
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || '讀取失敗');
+    if (!res.ok) throw new Error(data.error || 'Unable to load');
     state.samples = data.samples || [];
     state.flights = data.flights || [];
     applyStore(data);
     renderList(data.flightsError || '');
-    $('origin-note').textContent = `下一班從${originLabel()}接著飛`;
+    $('origin-note').textContent = `Next flight departs ${originLabel()}`;
   } catch (err) {
-    toast(err.message || '讀取測試內容失敗');
+    toast(err.message || 'Could not load test content');
   }
 }
 
@@ -523,7 +523,7 @@ async function generateFlight() {
   const includeImage = wantsImage();
   const previousId = state.sampleId;
   startPending(includeImage);
-  setBusy(true, includeImage ? '左側已出現新的一筆，正在運算…' : '左側已出現新的一筆，正在寫起飛與降落…');
+  setBusy(true, includeImage ? 'New sample added. Generating…' : 'New sample added. Writing announcements…');
   try {
     const res = await fetch('/api/review/generate', {
       method: 'POST',
@@ -531,19 +531,19 @@ async function generateFlight() {
       body: JSON.stringify({ ...controlsPayload(), kind: 'flight', includeImage }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || '生成失敗');
+    if (!res.ok) throw new Error(data.error || 'Generation failed');
     state.pending = null;
     applyStore(data.review);
     upsertSample(data.sample);
     setArchive('lab');
-    toast(data.warning || (includeImage ? '已新增文字與圖片' : '已新增一筆文字紀錄'));
+    toast(data.warning || (includeImage ? 'Text and image added' : 'Text sample added'));
     await flyGlobe(data.route || state.preview);
   } catch (err) {
     state.pending = null;
     const prev = state.samples.find((item) => item.sampleId === previousId) || state.samples[0];
     if (prev) renderSample(prev);
     else renderList();
-    toast(err.message || '生成失敗');
+    toast(err.message || 'Generation failed');
   } finally {
     state.pending = null;
     setBusy(false);
@@ -555,7 +555,7 @@ function renderComments(sample) {
   const box = $('comments');
   const ratings = sample.ratings || [];
   if (!ratings.length) {
-    box.textContent = sample.comments || '還沒有評論。';
+    box.textContent = sample.comments || 'No comments yet.';
     return;
   }
   box.innerHTML = ratings.map((item) => {
@@ -594,7 +594,7 @@ async function submitAuth(kind, account, password) {
     body: JSON.stringify({ account, password }),
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || (kind === 'register' ? '註冊失敗' : '登入失敗'));
+  if (!res.ok) throw new Error(data.error || (kind === 'register' ? 'Registration failed' : 'Sign-in failed'));
   setAccount(data.account);
   gateHint('');
   await loadSamples();
@@ -604,19 +604,19 @@ async function submitAuth(kind, account, password) {
 async function saveComment() {
   if (state.busy) return;
   if (!state.account) {
-    toast('請先登入審查帳號。');
+    toast('Sign in to your review account first.');
     setAccount('');
     return;
   }
   if (!state.sampleId) {
-    toast('請先選一筆內容。');
+    toast('Choose a sample first.');
     return;
   }
   const comment = $('comment').value.trim();
   const grade = Math.max(1, Math.min(5, Number($('text-score').value) || 3));
   const textScore = toStoredScore(grade);
   if (!comment && !(grade >= 1)) {
-    toast('請先寫評論或選評分。');
+    toast('Write a comment or choose a rating.');
     return;
   }
   setBusy(true);
@@ -634,14 +634,14 @@ async function saveComment() {
     const data = await res.json();
     if (res.status === 401) {
       setAccount('');
-      throw new Error(data.error || '請先登入審查帳號。');
+      throw new Error(data.error || 'Sign in to your review account first.');
     }
-    if (!res.ok) throw new Error(data.error || '評論寫入失敗');
+    if (!res.ok) throw new Error(data.error || 'Could not save feedback');
     upsertSample(data.sample);
     $('comment').value = '';
-    toast(`@${state.account} 已寫回 ${grade} · ${gradeLabel(grade)}`);
+    toast(`@${state.account} saved ${grade} · ${gradeLabel(grade)}`);
   } catch (err) {
-    toast(err.message || '評論寫入失敗');
+    toast(err.message || 'Could not save feedback');
   } finally {
     setBusy(false);
   }
@@ -740,7 +740,7 @@ $('login-form').addEventListener('submit', async (event) => {
   try {
     await submitAuth('login', $('login-account').value, $('login-password').value);
   } catch (err) {
-    gateHint(err.message || '登入失敗');
+    gateHint(err.message || 'Sign-in failed');
   }
 });
 $('register-form').addEventListener('submit', async (event) => {
@@ -748,7 +748,7 @@ $('register-form').addEventListener('submit', async (event) => {
   try {
     await submitAuth('register', $('register-account').value, $('register-password').value);
   } catch (err) {
-    gateHint(err.message || '註冊失敗');
+    gateHint(err.message || 'Registration failed');
   }
 });
 $('btn-logout').addEventListener('click', async () => {
@@ -776,31 +776,31 @@ const TOUR_STEPS = [
   {
     id: 'tour-console',
     prefer: 'below',
-    title: '上方可生成',
-    copy: '設航向與時間，再按開始生成。可只做文字，也可連風景圖一起做。',
+    title: 'Generate above',
+    copy: 'Set heading and duration, then generate text or text with an image.',
   },
   {
     id: 'tour-ledger',
     prefer: 'right',
-    title: '左選航班',
-    copy: '切換真實飛行或手動生成，點一筆就能開始看。',
+    title: 'Choose a flight',
+    copy: 'Switch between live flights and manual samples, then select one.',
   },
   {
     id: 'tour-sheet',
     prefer: 'right',
-    title: '中看廣播與圖',
-    copy: '起飛廣播、降落廣播和降落風景都在這裡。',
+    title: 'Announcements and image',
+    copy: 'View takeoff and arrival announcements alongside the destination image.',
   },
   {
     id: 'tour-judge',
     prefer: 'left',
-    title: '右評 1–5 分',
-    copy: '選等級，再寫回饋。分數會記在你的帳號下面。',
+    title: 'Rate from 1–5',
+    copy: 'Choose a score and leave feedback. Ratings are saved under your account.',
   },
   {
     id: '',
-    title: '評論會改進生成',
-    copy: '系統會根據評論自動調整生成狀態，讓下次體驗更好。',
+    title: 'Feedback informs generation',
+    copy: 'Feedback helps guide future generated content.',
   },
 ];
 
@@ -825,7 +825,7 @@ function placeTour() {
   $('tour-step').textContent = `${tour.index + 1} / ${TOUR_STEPS.length}`;
   $('tour-title').textContent = step.title;
   $('tour-copy').textContent = step.copy;
-  $('tour-next').textContent = tour.index === TOUR_STEPS.length - 1 ? '開始審查' : '下一步';
+  $('tour-next').textContent = tour.index === TOUR_STEPS.length - 1 ? 'Start reviewing' : 'Next';
 
   if (!target) {
     overlay.classList.add('is-center');

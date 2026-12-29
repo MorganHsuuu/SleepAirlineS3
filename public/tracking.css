@@ -1314,3 +1314,13 @@ td:nth-child(n+2) { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
 .assessment-profile dl { margin: 10px 0 0; line-height: 1.7; }
 .assessment-profile dt { font-weight: 700; margin-top: 8px; }
 .assessment-profile dd { margin: 0; color: var(--muted); }
+
+html[lang="en"] .assessment-score-bar { grid-template-columns: 26px 1fr 29px; }
+html[lang="en"] .assessment-person-score span { overflow-wrap: anywhere; }
+html[lang="en"] .assessment-person-score strong { font-size: 15px; }
+html[lang="en"] .assessment-person-schedule { min-height: 4.5em; }
+html[lang="en"] .assessment-comparison :is(th, td):last-child { width: 112px; }
+@media (max-width: 480px) { html[lang="en"] .assessment-comparison :is(th,td):last-child { width: 86px; } }
+
+html[lang="en"] .assessment-comparison thead th { letter-spacing: .035em; }
+html[lang="en"] .assessment-comparison th small { letter-spacing: 0; }

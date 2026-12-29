@@ -129,7 +129,7 @@ function ownJourney(value: unknown, user: Identity) {
     arrived,
   };
   const station: Station|null=hasCoords ? {
-    id:signature(f.flightId).slice(0,24), owner:'you', member:'平行的自己',
+    id:signature(f.flightId).slice(0,24), owner:'you', member:'Parallel self',
     ...label, lat, lon, origin:[f.departureLongitude,f.departureLatitude],
   } : null;
   return {flight:f, station, label, legacyNote:plain(record.properties['Immigration Note']?.rich_text),
@@ -267,7 +267,7 @@ async function appendTurn(landing: Landing, entry: Entry) {
 
 router.use((req,res,next) => {
   res.set('Cache-Control','private, no-store');
-  if (req.method==='POST' && !req.is('application/json')) return res.status(415).json({error:'此操作需要 JSON。'});
+  if (req.method==='POST' && !req.is('application/json')) return res.status(415).json({error:'This operation requires JSON.'});
   return next();
 });
 
@@ -278,37 +278,37 @@ router.get('/status',(req,res) => {
     researcherAvailable:Boolean(researcherConfig()),ai:!session?.researcher && Boolean(openAiApiKey())});
 });
 router.post('/session',async (req,res) => {
-  if (!isReady()) return res.status(503).json({error:'目前無法連接旅程。'});
-  if (!withinLoginLimit(req)) return res.status(429).json({error:'登入嘗試過多，請稍後再試。'});
+  if (!isReady()) return res.status(503).json({error:'Journey unavailable.'});
+  if (!withinLoginLimit(req)) return res.status(429).json({error:'Too many sign-in attempts. Try again later.'});
   const {passenger,name}=req.body || {};
   const id=typeof passenger==='string'?passenger.trim().toUpperCase():'';
   if (!validId(id) || typeof name!=='string' || !name.trim() || name.length>80) {
-    return res.status(401).json({error:'旅客編號或姓名不符。'});
+    return res.status(401).json({error:'Passenger ID or name does not match.'});
   }
   try {
     const user=await passengerRecord(id,true);
     if (!user?.alias || user.alias.normalize('NFC')!==name.trim().normalize('NFC')) {
-      return res.status(401).json({error:'旅客編號或姓名不符。'});
+      return res.status(401).json({error:'Passenger ID or name does not match.'});
     }
     setSession(res,user);
     return res.json({ok:true,scope:sessionScope(user)});
-  } catch { return res.status(503).json({error:'暫時無法連接旅程，請稍後再試。'}); }
+  } catch { return res.status(503).json({error:'Unable to connect to your journey right now.'}); }
 });
 router.post('/researcher/session',(req,res) => {
   const config=researcherConfig();
-  if (!isReady() || !config) return res.status(503).json({error:'研究者登入尚未開放。'});
-  if (!withinLoginLimit(req)) return res.status(429).json({error:'登入嘗試過多，請稍後再試。'});
+  if (!isReady() || !config) return res.status(503).json({error:'Researcher sign-in is unavailable.'});
+  if (!withinLoginLimit(req)) return res.status(429).json({error:'Too many sign-in attempts. Try again later.'});
   const password=req.body?.password;
   const [salt,expected]=config.split(':');
   if (typeof password!=='string' || password.length>128 || !equal(scryptSync(password,salt,32).toString('hex'),expected)) {
-    return res.status(401).json({error:'研發者密碼不符。'});
+    return res.status(401).json({error:'Incorrect researcher password.'});
   }
   setSession(res,{passengerId:'',alias:'',researcher:researcherStamp()});
   return res.json({ok:true});
 });
 router.get(['/researcher/tracking-moods', '/researcher/tracking-arrivals'], async (req, res) => {
   const arrivalsRoute = req.path.endsWith('/tracking-arrivals');
-  if (!readSession(req)?.researcher) return res.status(401).json({ error: '請先登入研發者入口。' });
+  if (!readSession(req)?.researcher) return res.status(401).json({ error: 'Sign in as a researcher first.' });
   try {
     const groupId = normalizeGroupId(String(req.query.groupId || '0001'));
     const flights = await listTrackingFlights(groupId, { includeResearchDetails: true });
@@ -326,11 +326,11 @@ router.get(['/researcher/tracking-moods', '/researcher/tracking-arrivals'], asyn
     }
     return res.json({ arrivals });
   } catch {
-    return res.status(502).json({ error: '暫時讀不到降落紀錄。' });
+    return res.status(502).json({ error: 'Unable to read arrival records.' });
   }
 });
 router.get('/researcher/passengers',async (req,res) => {
-  if (!readSession(req)?.researcher) return res.status(401).json({error:'請先登入研發者入口。'});
+  if (!readSession(req)?.researcher) return res.status(401).json({error:'Sign in as a researcher first.'});
   try {
     const names=new Map<string,string>();
     let cursor: string|undefined;
@@ -353,28 +353,28 @@ router.get('/researcher/passengers',async (req,res) => {
     const passengers=[...names].map(([id,name])=>({id,name}));
     passengers.sort((a,b)=>(a.name||a.id).localeCompare(b.name||b.id,'zh-TW')||a.id.localeCompare(b.id));
     return res.json({passengers});
-  } catch { return res.status(502).json({error:'暫時讀不到乘客名單。'}); }
+  } catch { return res.status(502).json({error:'Passenger list unavailable.'}); }
 });
 router.post('/researcher/select',async (req,res) => {
   const researcher=readSession(req)?.researcher;
-  if (!researcher) return res.status(401).json({error:'請先登入研發者入口。'});
+  if (!researcher) return res.status(401).json({error:'Sign in as a researcher first.'});
   const id=typeof req.body?.passenger==='string'?req.body.passenger.trim().toUpperCase():'';
-  if (!validId(id)) return res.status(400).json({error:'請輸入有效的乘客編號。'});
+  if (!validId(id)) return res.status(400).json({error:'Enter a valid passenger ID.'});
   try {
     const user=await passengerRecord(id,false);
-    if (!user) return res.status(404).json({error:'找不到這個乘客的旅程。'});
+    if (!user) return res.status(404).json({error:'Passenger journey not found.'});
     setSession(res,{...user,researcher});
     return res.json({ok:true});
-  } catch { return res.status(503).json({error:'暫時無法讀取旅程。'}); }
+  } catch { return res.status(503).json({error:'Journey unavailable.'}); }
 });
 router.post('/demo-chat',demoChat);
 router.post('/logout',(_req,res) => res.clearCookie(cookieName,{path:'/api/extended/personal'}).json({ok:true}));
 router.use((req,res,next) => {
   const user=readSession(req);
-  if(!user?.passengerId) return res.status(401).json({error:'請先連接你的旅程。'});
+  if(!user?.passengerId) return res.status(401).json({error:'Connect your journey first.'});
   const scope=req.get('X-Extended-Scope');
-  if (scope && !equal(scope,sessionScope(user))) return res.status(409).json({sessionChanged:true,error:'旅程已切換。'});
-  if(user.researcher && req.method!=='GET' && req.method!=='HEAD') return res.status(403).json({error:'研發者查閱模式為唯讀。'});
+  if (scope && !equal(scope,sessionScope(user))) return res.status(409).json({sessionChanged:true,error:'Journey has changed.'});
+  if(user.researcher && req.method!=='GET' && req.method!=='HEAD') return res.status(403).json({error:'Researcher view is read-only.'});
   res.locals.user=user;
   return next();
 });
@@ -385,7 +385,7 @@ router.get('/state',async (_req,res) => {
     if (!landing) return res.json({station:null,note:'',canNote:false,ai:Boolean(openAiApiKey()),messages:[]});
     const data=await history(landing);
     return res.json({station:landing.station,note:data.note,canNote:!res.locals.user.researcher,ai:!res.locals.user.researcher && Boolean(openAiApiKey()),messages:publicHistory(data,false,landing.station)});
-  } catch { return res.status(502).json({error:'暫時讀不到你的旅程，請稍後再試。'}); }
+  } catch { return res.status(502).json({error:'Unable to read your journey. Try again later.'}); }
 });
 
 router.get('/flights',async (_req,res) => {
@@ -404,13 +404,13 @@ router.get('/flights',async (_req,res) => {
       cursor=next||undefined;
     } while (cursor);
     return res.json({items,ai:!user.researcher && Boolean(openAiApiKey()),serverTime:Date.now()});
-  } catch { return res.status(502).json({error:'暫時讀不到航跡，請再試一次。'}); }
+  } catch { return res.status(502).json({error:'Unable to read the flight trail. Please retry.'}); }
 });
 
 router.get('/history',async (req,res) => {
   const cursor=req.query.cursor;
   if (cursor!==undefined && (typeof cursor!=='string' || !/^[a-zA-Z0-9-]{1,100}$/.test(cursor))) {
-    return res.status(400).json({error:'對話紀錄的連結已失效。'});
+    return res.status(400).json({error:'Conversation link has expired.'});
   }
   try {
     const {journeys,next}=await landingPage(res.locals.user,journeyPageSize,cursor);
@@ -423,31 +423,31 @@ router.get('/history',async (req,res) => {
       groups.push({reference,station:journey.station?.id,place:replayPlaceName(name,country,timezone),note,messages:publicHistory(data,true,journey.station)});
     }
     return res.json({groups,next});
-  } catch { return res.status(502).json({error:'暫時讀不到對話紀錄，請再試一次。'}); }
+  } catch { return res.status(502).json({error:'Unable to read chat history. Please retry.'}); }
 });
 
 router.get('/journeys',async (req,res) => {
   const user=res.locals.user as Identity;
   const cursor=req.query.cursor;
   if (cursor!==undefined && (typeof cursor!=='string' || !/^[a-zA-Z0-9-]{1,100}$/.test(cursor))) {
-    return res.status(400).json({error:'讀取日期的連結已失效。'});
+    return res.status(400).json({error:'Date link has expired.'});
   }
   try {
     const {journeys,next}=await landingPage(user,journeyPageSize,cursor);
     return res.json({items:journeys.map(journey=>journeyCard(journey,user)),next});
-  } catch { return res.status(502).json({error:'暫時讀不到過去的航班，請稍後再試。'}); }
+  } catch { return res.status(502).json({error:'Earlier flights unavailable. Try again later.'}); }
 });
 
 router.get('/journey',async (req,res) => {
   try {
     const user=res.locals.user as Identity;
     const journey=await resolveJourney(user,req.query.ref);
-    if(!journey) return res.status(404).json({error:'找不到這趟旅程。'});
+    if(!journey) return res.status(404).json({error:'Journey not found.'});
     const data=await notesAndHistory(journey.flight.notionId,journey.legacyNote);
     return res.json({
       item:journeyCard(journey,user),station:journey.station, note:data.note,messages:publicHistory(data,false,journey.station),
     });
-  } catch { return res.status(502).json({error:'暫時無法打開這趟旅程。'}); }
+  } catch { return res.status(502).json({error:'Unable to open this journey.'}); }
 });
 
 router.get('/landing-photo',async (req,res) => {
@@ -469,13 +469,13 @@ router.get('/landing-photo',async (req,res) => {
 
 router.post('/note',async (req,res) => {
   const note=clean(req.body?.note,1200);
-  if (typeof req.body?.note!=='string') return res.status(400).json({error:'請輸入筆記。'});
+  if (typeof req.body?.note!=='string') return res.status(400).json({error:'Enter an arrival note.'});
   try {
     const landing=await getLanding(res.locals.user);
-    if (!landing || landing.station.id!==req.body.station) return res.status(409).json({error:'降落紀錄更新了，請重新整理。'});
+    if (!landing || landing.station.id!==req.body.station) return res.status(409).json({error:'Arrival record changed. Please reload.'});
     const saved=await history(landing);
     if (typeof req.body.previous!=='string' || (req.body.previous!==saved.note && note!==saved.note)) {
-      return res.status(409).json({error:'筆記已在別處更新，請重新載入後再儲存。'});
+      return res.status(409).json({error:'This note has changed elsewhere. Reload before saving.'});
     }
     // Keep the new diary under its own flight page. The legacy tracking feed exposes
     // the Immigration Note field, so a private Extended note must use a separate block.
@@ -492,19 +492,19 @@ router.post('/note',async (req,res) => {
       }
     }
     return res.json({note,noteEntry:note?{text:note,created}:null,saved:true,ai:Boolean(openAiApiKey())});
-  } catch { return res.status(503).json({error:'筆記沒能儲存，請再試一次。'}); }
+  } catch { return res.status(503).json({error:'Could not save note. Please retry.'}); }
 });
 
 router.post('/turn',async (req,res) => {
   const { action,key,station }=req.body || {};
   if (!['greeting','chat','note','update'].includes(action) || typeof key!=='string' || !/^[a-f0-9-]{36}$/.test(key)) {
-    return res.status(400).json({error:'無法辨識這則訊息。'});
+    return res.status(400).json({error:'Message could not be identified.'});
   }
   const text=clean(req.body?.text,400);
-  if (action==='chat'&&!text) return res.status(400).json({error:'請先寫下訊息。'});
+  if (action==='chat'&&!text) return res.status(400).json({error:'Write a message first.'});
   try {
     const landing=await getLanding(res.locals.user);
-    if (!landing || landing.station.id!==station) return res.status(409).json({error:'降落紀錄更新了，請重新整理。'});
+    if (!landing || landing.station.id!==station) return res.status(409).json({error:'Arrival record changed. Please reload.'});
     const data=await history(landing);
     const entryKey=action==='greeting'?'greeting':action==='note'?'note-'+hash(data.note):key;
     if(data.entries.has(entryKey) || (action==='greeting' && data.messages.length)) return res.json({messages:publicHistory(data,false,landing.station)});
@@ -513,18 +513,19 @@ router.post('/turn',async (req,res) => {
       return res.json({messages:publicHistory(data,false,landing.station)});
     }
     if(data.messages.filter((m) => m.kind==='ai' && Date.now()-m.created<60_000).length>=5) {
-      return res.status(429).json({error:'訊息送得有點快，請稍後再試。'});
+      return res.status(429).json({error:'Messages are arriving too quickly. Try again shortly.'});
     }
-    if (!openAiApiKey()) return res.status(503).json({error:'現在無法連接 AI。'});
+    if (!openAiApiKey()) return res.status(503).json({error:'AI is unavailable right now.'});
     const author=(kind:Message['kind'], body:string):Message=>({
-      id:key+'-'+kind,kind,text:body,created:Date.now(),member:kind==='ai'?'平行的自己':'你',
+      id:key+'-'+kind,kind,text:body,created:Date.now(),member:kind==='ai'?'Parallel self':'You',
       channel:'you',owner:'you',station,
     });
-    const source=action==='chat'?author('human',text):action==='note'?{ ...author('human','我剛寫好這次的降落筆記。'), noteMessage:true }:undefined;
+    const source=action==='chat'?author('human',text):action==='note'?{ ...author('human','I just wrote my arrival note.'), noteMessage:true }:undefined;
     const previous=data.note ? undefined : await previousNote(landing).catch(()=>undefined);
     const pictureRequested=(action==='chat' || action==='update') && req.body?.pictureRequested===true;
     const earlier=await earlierDialogue(res.locals.user,landing,data.messages.length).catch(()=>[]);
     const output=await generateMoment({
+      locale:'en',
       station:landing.station,kind:action,channel:'you',history:[...earlier,...data.messages],source,
       currentLandingNote:clean(data.note,850)||undefined,previousLandingNote:previous,
       replay:true,pictureRequested,
@@ -536,20 +537,20 @@ router.post('/turn',async (req,res) => {
     return res.json({messages:publicHistory(data,false,landing.station)});
   } catch (err) {
     console.warn('[extended/personal] turn failed', (err as {status?:number}).status || 'local');
-    return res.status(503).json({error:'這則回覆沒能送達，請再試一次。'});
+    return res.status(503).json({error:'Reply could not be delivered. Please retry.'});
   }
 });
 
 router.post('/photo',async (req,res) => {
-  if (!openAiApiKey()) return res.status(503).json({error:'現在無法生成照片。'});
+  if (!openAiApiKey()) return res.status(503).json({error:'Photo generation is unavailable.'});
   try {
     const landing=await getLanding(res.locals.user);
-    if (!landing || landing.station.id!==req.body?.station) return res.status(409).json({error:'降落紀錄更新了，請重新整理。'});
+    if (!landing || landing.station.id!==req.body?.station) return res.status(409).json({error:'Arrival record changed. Please reload.'});
     const data=await history(landing);
     const moment=data.messages.find((m) => m.kind==='ai' && m.scene && m.id===req.body?.id);
-    if (!moment || replayLocationMismatch(moment,landing.station)) return res.status(404).json({error:'找不到可生成照片的當地訊息。'});
+    if (!moment || replayLocationMismatch(moment,landing.station)) return res.status(404).json({error:'No local message with a usable photo scene.'});
     if (data.photos.has(moment.id)) return res.json({messages:publicHistory(data,false,landing.station)});
-    if(data.photos.size>=4) return res.status(429).json({error:'這段旅程已保存四張照片。'});
+    if(data.photos.size>=4) return res.status(429).json({error:'Four photos have already been saved for this journey.'});
     const jpg=await generatePicture(landing.station,moment);
     const upload=await uploadImageToNotion(Buffer.from(jpg,'base64'),'extended-'+moment.id+'.jpg','image/jpeg');
     const response=await fetch(`https://api.notion.com/v1/blocks/${landing.flight.notionId}/children`,{
@@ -558,6 +559,6 @@ router.post('/photo',async (req,res) => {
     });
     if(!response.ok) throw new Error('Notion photo attachment failed');
     return res.json({messages:publicHistory(await history(landing),false,landing.station)});
-  } catch { return res.status(503).json({error:'照片沒能儲存，請稍後再試。'}); }
+  } catch { return res.status(503).json({error:'Could not save photo. Please try again.'}); }
 });
 export default router;

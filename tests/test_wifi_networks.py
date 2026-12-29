@@ -66,7 +66,7 @@ class WifiTests(unittest.TestCase):
             if 'modify' in args: raise RuntimeError('failed')
             return ''
         with patch.object(wifi, 'profiles', return_value=[]), patch.object(wifi, 'run', side_effect=run) as command:
-            with self.assertRaisesRegex(RuntimeError, '第 1 組'): wifi.save([{'ssid': 'Home', 'password': 'secret123'}])
+            with self.assertRaisesRegex(RuntimeError, 'Wi-Fi network 1'): wifi.save([{'ssid': 'Home', 'password': 'secret123'}])
         self.assertTrue(any(c.args[:2] == ('connection', 'delete') for c in command.call_args_list))
 
 if __name__ == '__main__': unittest.main()

@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { CITIES } from '../../data/cities';
 import { openAiApiKey } from './openai-env';
 import type { BroadcastStyle, NarrativeRegion } from '../../types';
 import type { LocalContext } from '../flight/local-context';
@@ -87,7 +88,7 @@ function normalizeLocale(locale?: string | null): UiLocale {
 
 function passengerLabel(name: string, locale: UiLocale): string {
   const trimmed = name.trim();
-  if (!trimmed) return locale === 'en' ? 'passenger' : '這位乘客';
+  if (!trimmed || (locale === 'en' && hasChinese(trimmed))) return locale === 'en' ? 'passenger' : '這位乘客';
   return trimmed.replace(/(?:先生|女士|小姐)$/u, '').trim() || (locale === 'en' ? 'passenger' : '這位乘客');
 }
 
@@ -144,6 +145,8 @@ function broadcastLocationLabel(
   const country = parts[parts.length - 1] ?? '';
   if (locale === 'en') {
     if (!hasChinese(city)) return city;
+    const known = CITIES.find(item => item.displayName === parts.join(', '));
+    if (known) return known.city;
     if (localContext?.cityName && !hasChinese(localContext.cityName)) {
       return localContext.countryName && !hasChinese(localContext.countryName)
         ? `${localContext.cityName}, ${localContext.countryName}`
@@ -564,11 +567,13 @@ export function fallbackCaptainBroadcast(
     const greet = localContext?.morningGreeting
       ? `${landingOpeningForIso(localContext.countryIso, timeAdjustedGreeting(localContext.morningGreeting, localContext.localTimeLabel))} `
       : '';
-    const timeBit = localContext?.localTimeLabel ? `${localContext.localTimeLabel}, ` : 'Local morning, ';
-    const wxBit = localContext?.weatherSummary ? `outside it’s ${localContext.weatherSummary}. ` : '';
-    const cultureBit = localContext?.culture
-      ? `${localContext.culture.split(';')[0]?.split('.')[0]}. `
-      : 'Step out with a smile for the locals. ';
+    const time = localContext?.localTimeLabel || '';
+    const timeBit = /深夜|午夜|凌晨|midnight|late night/i.test(time)
+      ? 'Most residents may already be asleep, so we will keep our arrival quiet. '
+      : '';
+    const wxBit = spokenWeatherBit(localContext, 'en');
+    const culture = localContext?.culture?.split(';')[0]?.split('.')[0] || '';
+    const cultureBit = culture && !hasChinese(culture) ? culture + '. ' : 'Take a moment to enjoy the view outside. ';
     const where = placeOrientationLine(
       localContext?.cityName || arrivalLocation || '',
       localContext?.countryName || '',

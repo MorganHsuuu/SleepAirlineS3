@@ -334,3 +334,8 @@ body.booting .app-shell{opacity:0;pointer-events:none}
 .window-glass.mood-hold-left .mood-face{filter:drop-shadow(-14px 0 18px rgba(190,220,255,.85))}
 .window-glass.mood-hold-right .mood-face{filter:drop-shadow(14px 0 18px rgba(255,225,155,.85))}
 @media(min-aspect-ratio:1/1){.mood-face{top:50%;width:min(44cqw,30cqh)}.sleep-hint{top:75%;font-size:clamp(12px,3cqh,22px)}}
+
+html[lang="en"] .window-caption { max-width: 90%; white-space: normal; text-align: center; }
+html[lang="en"] .sleep-q { font-size: 4.8cqw; letter-spacing: 0; text-align: center; }
+html[lang="en"] .glass-compass .glass-to { overflow-wrap: anywhere; }
+html[lang="en"] .glass-copy .glass-to, html[lang="en"] .glass-copy .glass-meta { white-space: normal; }

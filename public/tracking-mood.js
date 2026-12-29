@@ -1,10 +1,10 @@
 (function () {
   const LEVELS = [
-    { face: '😢', label: '難過', range: '0–19' },
-    { face: '🙁', label: '低落', range: '20–39' },
-    { face: '😐', label: '平靜', range: '40–59' },
-    { face: '🙂', label: '開心', range: '60–79' },
-    { face: '😄', label: '大笑', range: '80–100' },
+    { face: '😢', label: 'Sad', range: '0–19' },
+    { face: '🙁', label: 'Low', range: '20–39' },
+    { face: '😐', label: 'Neutral', range: '40–59' },
+    { face: '🙂', label: 'Happy', range: '60–79' },
+    { face: '😄', label: 'Delighted', range: '80–100' },
   ];
   const MINUTES_PER_DAY = 1440;
   const Y = (level) => 83 - level * 16.5;
@@ -43,13 +43,13 @@
       }).join('');
       const marks = coordinates.map((point) => {
         const { label, face } = LEVELS[point.level];
-        const detail = `${code} · ${stamp.format(Date.parse(point.landingTime))} 降落 · ${label} ${point.score} 分`;
+        const detail = `${code} · ${stamp.format(Date.parse(point.landingTime))} Landing · ${label} ${point.score} pts`;
         return `<button type="button" class="mood-point mood-level-${point.level}" style="left:${point.x}%;top:${point.y}%" aria-label="${detail}" title="${detail}"><span class="mood-face" aria-hidden="true">${face}</span><span class="mood-score" aria-hidden="true">${label} ${point.score}</span></button>`;
       }).join('');
       const contents = points.length
         ? `<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${curves}</svg>${marks}`
-        : '<span class="mood-empty">這段期間沒有心情紀錄</span>';
-      return `<div class="mood-plot" role="group" aria-label="${code} 降落心情">${contents}</div>`;
+        : '<span class="mood-empty">No mood records for this period</span>';
+      return `<div class="mood-plot" role="group" aria-label="${code} Arrival mood">${contents}</div>`;
     });
   }
 

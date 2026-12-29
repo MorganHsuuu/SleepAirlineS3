@@ -138,11 +138,11 @@ async function saveFile(file: AccountFile): Promise<void> {
 
 export async function registerReviewAccount(accountRaw: string, password: string): Promise<string> {
   const account = normalizeReviewAccount(accountRaw);
-  if (!validReviewAccount(account)) throw new Error('帳號請用 2–20 字，中英數或底線。');
-  if (!validPassword(password)) throw new Error('密碼至少 4 個字。');
+  if (!validReviewAccount(account)) throw new Error('Account must be 2–20 letters, numbers, Chinese characters, or underscores.');
+  if (!validPassword(password)) throw new Error('Password must be at least 4 characters.');
   const file = await loadFile();
   if (file.accounts.some((item) => item.account.toLowerCase() === account.toLowerCase())) {
-    throw new Error('這個帳號已經有人用了。');
+    throw new Error('Account already in use.');
   }
   file.accounts.push({
     account,
@@ -156,12 +156,12 @@ export async function registerReviewAccount(accountRaw: string, password: string
 export async function loginReviewAccount(accountRaw: string, password: string): Promise<string> {
   const account = normalizeReviewAccount(accountRaw);
   if (!validReviewAccount(account) || !validPassword(password)) {
-    throw new Error('帳號或密碼不對。');
+    throw new Error('Incorrect account or password.');
   }
   const file = await loadFile();
   const found = file.accounts.find((item) => item.account.toLowerCase() === account.toLowerCase());
   if (!found || !checkPassword(password, found.password)) {
-    throw new Error('帳號或密碼不對。');
+    throw new Error('Incorrect account or password.');
   }
   return found.account;
 }

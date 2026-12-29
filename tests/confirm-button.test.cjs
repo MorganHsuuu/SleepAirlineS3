@@ -73,7 +73,7 @@ test('triple-tap confirms mood even while the landing flow is busy', () => {
   vm.createContext(ctx);
   vm.runInContext(source.slice(srcStart, srcEnd), ctx);
   ctx.fireScreenFallback();
-  assert.deepEqual(calls, [['compass'], ['toast', '請先長按左側或右側選航向，再點三下起飛']]);
+  assert.deepEqual(calls, [['compass'], ['toast', 'Hold left or right to steer. Tap 3 times to take off.']]);
   ctx.state.sleepDial = true;
   ctx.fireScreenFallback();
   assert.deepEqual(calls.at(-1), ['confirm']);

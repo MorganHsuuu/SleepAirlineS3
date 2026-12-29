@@ -31,8 +31,8 @@ export async function sendLandingReminderPush(record: LandingReminderRecord): Pr
   if (!isWebPushConfigured()) throw new Error('Web Push VAPID keys are not configured.');
 
   const payload = JSON.stringify({
-    title: '甦醒航班提醒',
-    body: '醒來後記得回到 Sleep Airline 按下「降落」。',
+    title: 'Sleep Airline reminder',
+    body: 'When you wake, return to Sleep Airline and tap Land.',
     url: '/',
     tag: 'sleep-airline-landing-reminder',
   });

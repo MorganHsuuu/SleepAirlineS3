@@ -1,7 +1,8 @@
 {
-  "name": "甦醒航班 | Sleep Airline",
+  "name": "Sleep Airline",
+  "lang": "en",
   "short_name": "Sleep Airline",
-  "description": "加入 Sleep Airline Terminal，一起展開一趟甦醒航班。",
+  "description": "Join a Sleep Airline terminal and begin your journey.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#142644",

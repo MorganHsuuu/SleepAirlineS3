@@ -68,6 +68,6 @@ test('lost submission reply keeps controls locked until status resolves, then al
 test('changed setup revision asks for a new scan instead of sending stale credentials', async () => {
   const f = fixture(); await f.submit();
   f.status({ setupRevision: 2, busy: false, status: 'ready' }); await f.timers[0]();
-  assert.match(f.elements.result.textContent, /重新掃描/);
+  assert.match(f.elements.result.textContent, /Scan the QR code.*again/);
   assert.equal(f.elements.submit.disabled, true);
 });

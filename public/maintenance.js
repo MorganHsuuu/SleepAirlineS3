@@ -21,7 +21,7 @@
     root.document.head.appendChild(style);
     const hotspot = root.document.createElement('button');
     hotspot.id = 'maintenance-hotspot'; hotspot.type = 'button'; hotspot.tabIndex = -1;
-    hotspot.setAttribute('aria-label', '開啟維護終端機');
+    hotspot.setAttribute('aria-label', 'Open maintenance terminal');
     const message = root.document.createElement('div'); message.id = 'maintenance-message';
     message.setAttribute('role', 'status');
     root.document.body.append(hotspot, message);
@@ -41,11 +41,11 @@
         } finally { clearTimeout(timeout); }
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-        message.textContent = '已開啟維護終端機';
+        message.textContent = 'Maintenance terminal opened';
         messageTimer = setTimeout(() => { message.textContent = ''; }, 3000);
       } catch (error) {
         console.error('[maintenance terminal]', error);
-        message.textContent = `無法開啟終端機：${error.message}。請確認本機配對服務已更新並啟動。`;
+        message.textContent = `Unable to open terminal: ${error.message}. Check that the local pairing service is updated and running.`;
       } finally { opening = false; }
     }
     const gesture = createLongPress(openTerminal);

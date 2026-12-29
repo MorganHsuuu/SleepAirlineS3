@@ -84,7 +84,7 @@ def html_page(title, content, script="", page_class=""):
     progress = f'<div class="progress-rule" aria-hidden="true">{markers}</div>' if pairing_page else ''
     maintenance_path = Path(__file__).resolve().parents[1] / "public/maintenance.js"
     maintenance = maintenance_path.read_text() if maintenance_path.is_file() else ""
-    return f"""<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-store"><title>{title} · SLEEP AIRLINE</title>
 <style>
@@ -161,15 +161,15 @@ class Kiosk:
 
     def open_terminal(self):
         if not sys.platform.startswith("linux"):
-            raise RuntimeError("維護終端機需在樹莓派桌面執行")
+            raise RuntimeError("Maintenance terminal requires the Raspberry Pi desktop")
         with self.lock:
             now = time.monotonic()
             if self.last_terminal_open is not None and now - self.last_terminal_open < 5:
-                raise RuntimeError("終端機剛已開啟，請稍候再試")
+                raise RuntimeError("Terminal just opened. Please wait before retrying.")
             terminal = next((path for name in ("lxterminal", "x-terminal-emulator", "foot", "xfce4-terminal", "xterm")
                              if (path := shutil.which(name))), None)
             if not terminal:
-                raise RuntimeError("找不到終端機，請安裝 lxterminal")
+                raise RuntimeError("Terminal not found. Install lxterminal.")
             runtime = Path(f"/run/user/{os.getuid()}")
             env = dict(os.environ, DISPLAY=os.environ.get("DISPLAY", ":0"),
                        XDG_RUNTIME_DIR=str(runtime), DBUS_SESSION_BUS_ADDRESS=f"unix:path={runtime}/bus")
@@ -183,7 +183,7 @@ class Kiosk:
             try:
                 code = process.wait(timeout=0.3)
                 if code:
-                    raise RuntimeError("終端機無法連上桌面，請確認已登入樹莓派圖形桌面")
+                    raise RuntimeError("Unable to reach desktop. Sign in to the Raspberry Pi graphical desktop.")
             except subprocess.TimeoutExpired:
                 pass
             self.last_terminal_open = now
@@ -237,7 +237,7 @@ class Kiosk:
             self.wifi.run("connection", "up", HOTSPOT_NAME, timeout=30)
         except RuntimeError:
             self.status = "error"
-            self.message = "無法建立裝置暫時熱點，請檢查 Wi-Fi 與設定服務權限。"
+            self.message = "Could not create the temporary hotspot. Check Wi-Fi and setup-service permissions."
             print("Setup hotspot unavailable", file=sys.stderr, flush=True)
             return
         self.status = "ready"
@@ -283,100 +283,100 @@ class Kiosk:
                 self.start_hotspot()
             else:
                 self.status = "connecting"
-                self.message = "正在嘗試已儲存的 Wi-Fi…"
+                self.message = "Trying saved Wi-Fi networks…"
                 if not self.args.dry_run and self.setup_mode == "hotspot":
                     subprocess.run(["nmcli", "connection", "down", HOTSPOT_NAME], capture_output=True, timeout=12)
                 network = self.wifi.connect_saved()
                 if not network:
-                    raise RuntimeError("無法連上已儲存的 Wi-Fi，已回到裝置暫時熱點。")
+                    raise RuntimeError("Could not connect to saved Wi-Fi. Returned to temporary hotspot.")
                 self.local_network = network
                 self.setup_mode = "lan"
                 self.ensure_setup_code()
                 self.status = "ready"
             self.state["setupRevision"] = self.state.get("setupRevision", 0) + 1
             self.persist()
-            self.message = "已切換連線方式，請重新掃描 QR。"
+            self.message = "Connection mode changed. Scan the QR code again."
         except (RuntimeError, OSError, subprocess.TimeoutExpired):
             self.start_hotspot()
-            self.message = "無法連上一般 Wi-Fi，請使用裝置暫時熱點，或稍後再切換。"
+            self.message = "Normal Wi-Fi unavailable. Use the temporary hotspot or switch later."
         finally:
             self.busy = False
 
     def device_page(self):
         if self.status == "starting" or (self.busy and self.status == "connecting" and not self.state.get("setupCode")):
-            return html_page("確認網路", '<h1>正在連接 Wi-Fi</h1><p>先嘗試其他已存網路，再嘗試教室網路。請稍候…</p>',
+            return html_page("Checking network", '<h1>Connecting to Wi-Fi</h1><p>Trying saved networks before the classroom network. Please wait…</p>',
                              "setTimeout(()=>location.reload(),3000)")
         if self.state.get("passengerId") and not self.reconfiguring:
             target = WINDOW_URL if self.online else "http://127.0.0.1:8766/offline"
-            return html_page("裝置已連線", '<h1>準備起飛</h1><p>正在開啟飛機窗…</p>',
+            return html_page("Device connected", '<h1>Ready for takeoff</h1><p>Opening the airplane window…</p>',
                              f"location.replace({json.dumps(target)});")
         try:
             qr = self.current_qr()
-            image = f'<div class="qr"><img src="data:image/png;base64,{qr}" alt="裝置網路設定 QR"></div>'
+            image = f'<div class="qr"><img src="data:image/png;base64,{qr}" alt="Device network setup QR"></div>'
         except ImportError:
-            image = '<p class="error">缺少 QR 程式庫，請安裝 python3-qrcode。</p>'
+            image = '<p class="error">QR library missing. Install python3-qrcode.</p>'
         paired = bool(self.state.get("passengerId"))
-        title = "更新裝置網路" if paired else "請用手機掃描<br>這台裝置的 QR"
-        network = html.escape((self.local_network or {}).get("ssid", "一般 Wi-Fi"))
+        title = "Update device networks" if paired else "Scan with your phone<br>this device QR code"
+        network = html.escape((self.local_network or {}).get("ssid", "Regular Wi-Fi"))
         lan = self.setup_mode == "lan"
-        instruction = (f"手機與裝置都連上 {network}，不需切換暫時熱點。" if lan
-                       else "手機先保持上網；掃描後依指示連上裝置暫時 Wi-Fi。")
+        instruction = (f"Connect both the phone and device to {network}. No need to switch to the temporary hotspot." if lan
+                       else "Keep your phone online, scan the code, then follow the instructions to connect to the temporary Wi-Fi.")
         if paired:
-            instruction = (f"旅客綁定已保留。手機連上 {network} 後掃碼設定。" if lan
-                           else "旅客綁定已保留。先讓手機加入下方暫時 Wi-Fi，再用相機掃碼設定網路；不需登入或重新配對。")
-        rows = f'<div class="card"><span>目前連線</span><strong>{network}</strong></div>' if lan else f'''
-<div class="card"><span>裝置暫時 Wi-Fi</span><strong>{html.escape(self.state.get('hotspotSsid', '—'))}</strong></div>
-<div class="card"><span>裝置暫時密碼</span><strong>{html.escape(self.state.get('hotspotPassword', '—'))}</strong></div>'''
-        content = f'''<p class="eyebrow">NETWORK SETUP · {'保留旅客綁定' if paired else '首次連線'}</p><h1>{title}</h1>
+            instruction = (f"Passenger pairing is preserved. Connect your phone to {network} and scan to configure." if lan
+                           else "Passenger pairing is preserved. Join the temporary Wi-Fi below, then scan the code to configure networks. No sign-in or pairing is required.")
+        rows = f'<div class="card"><span>Current network</span><strong>{network}</strong></div>' if lan else f'''
+<div class="card"><span>Temporary device Wi-Fi</span><strong>{html.escape(self.state.get('hotspotSsid', '—'))}</strong></div>
+<div class="card"><span>Temporary Wi-Fi password</span><strong>{html.escape(self.state.get('hotspotPassword', '—'))}</strong></div>'''
+        content = f'''<p class="eyebrow">NETWORK SETUP · {'Pairing preserved' if paired else 'First connection'}</p><h1>{title}</h1>
 <p class="lead">{instruction}</p>
-<div class="mode-choice" aria-label="傳送網路資料的方式">
-<button data-mode="lan" aria-pressed="{str(lan).lower()}" {'disabled' if self.busy else ''}>一般 Wi-Fi 傳送</button>
-<button data-mode="hotspot" aria-pressed="{str(not lan).lower()}" {'disabled' if self.busy else ''}>裝置暫時熱點傳送</button></div>
+<div class="mode-choice" aria-label="Network setup method">
+<button data-mode="lan" aria-pressed="{str(lan).lower()}" {'disabled' if self.busy else ''}>Via regular Wi-Fi</button>
+<button data-mode="hotspot" aria-pressed="{str(not lan).lower()}" {'disabled' if self.busy else ''}>Via temporary hotspot</button></div>
 <div class="scan-layout">{image}<div class="scan-steps">
-<div class="scan-step"><b>01</b><div><strong>{'連上相同 Wi-Fi' if lan else '加入裝置暫時 Wi-Fi'}</strong><small>{'若教室網路阻擋裝置互連，請改用暫時熱點。' if lan else '手機顯示無網路是正常的。'}</small></div></div>
-<div class="scan-step"><b>02</b><div><strong>掃 QR 設定多組網路</strong><small>可先存好家中 Wi-Fi；儲存不代表已驗證連線。</small></div></div>
-<div class="scan-step"><b>03</b><div><strong>{'完成網路設定' if paired else '返回 APP 確認綁定'}</strong><small>開機依序嘗試已存網路，教室網路最後才嘗試。</small></div></div></div></div>
-<div class="credential-list"><div class="card"><span>裝置代碼</span><strong>{self.state['deviceId']}</strong></div>{rows}</div>
-<div class="device-status" role="status"><span>裝置狀態</span><strong id="progress">{html.escape(self.message or '等待手機設定')}</strong></div>'''
+<div class="scan-step"><b>01</b><div><strong>{'Join the same Wi-Fi' if lan else 'Join temporary Wi-Fi'}</strong><small>{'If the classroom network blocks device connections, use the temporary hotspot.' if lan else 'Your phone may show no internet; this is expected.'}</small></div></div>
+<div class="scan-step"><b>02</b><div><strong>Scan QR to configure networks</strong><small>Save your home Wi-Fi now; saving does not verify the connection.</small></div></div>
+<div class="scan-step"><b>03</b><div><strong>{'Finish network setup' if paired else 'Return to the app to confirm pairing'}</strong><small>At startup, saved networks are tried first and the classroom network last.</small></div></div></div></div>
+<div class="credential-list"><div class="card"><span>Device code</span><strong>{self.state['deviceId']}</strong></div>{rows}</div>
+<div class="device-status" role="status"><span>Device status</span><strong id="progress">{html.escape(self.message or 'Waiting for phone setup')}</strong></div>'''
         script = f"const revision={self.state.get('setupRevision', 0)};" + """
 document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',async()=>{
 document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=true);
-try{const r=await fetch('/api/setup-mode',{method:'POST',headers:{'Content-Type':'application/json','X-Sleep-Airline-Setup':'1'},body:JSON.stringify({mode:button.dataset.mode})});if(!r.ok)throw Error('目前正在設定，請稍後再試');}
+try{const r=await fetch('/api/setup-mode',{method:'POST',headers:{'Content-Type':'application/json','X-Sleep-Airline-Setup':'1'},body:JSON.stringify({mode:button.dataset.mode})});if(!r.ok)throw Error('Setup in progress. Please try again.');}
 catch(e){document.getElementById('progress').textContent=e.message;document.querySelectorAll('[data-mode]').forEach(b=>b.disabled=false);}}));
 setInterval(async()=>{try{const s=await(await fetch('/api/status')).json();
 if(s.paired&&s.online)location.replace(__WINDOW__);
 else if(s.setupRevision!==revision||s.setupCodeChanged)location.reload();
-document.getElementById('progress').textContent=s.message||'等待手機設定';
+document.getElementById('progress').textContent=s.message||'Waiting for phone setup';
 }catch{}},2500);""".replace('__WINDOW__', json.dumps(WINDOW_URL))
-        return html_page("網路設定" if paired else "首次連線", content, script, "device-onboarding")
+        return html_page("Network setup" if paired else "First connection", content, script, "device-onboarding")
 
     def setup_page(self):
         paired = bool(self.state.get("passengerId"))
-        content = '''<p class="eyebrow">DEVICE NETWORKS</p><h1>儲存日常 Wi-Fi</h1>
-<p class="lead">可先在教室存好家中的網路。帳密只送到眼前裝置，不會存到雲端。</p>
-<p class="fine-print">儲存成功不代表密碼已驗證；不在附近的網路會在下次開機時嘗試。支援一般個人密碼／開放網路，企業登入與網頁登入需另外設定。</p>
+        content = '''<p class="eyebrow">DEVICE NETWORKS</p><h1>Save everyday Wi-Fi</h1>
+<p class="lead">Save your home Wi-Fi from the classroom. Credentials are sent only to this device, not to the cloud.</p>
+<p class="fine-print">Saving does not verify the password. Networks outside range are tried at the next startup. Personal-password and open networks are supported; enterprise and web logins require separate setup.</p>
 <form id="form"><div id="networks"></div>
-<button type="button" id="add" class="secondary">＋ 新增另一組 Wi-Fi</button>
-<label class="checkbox"><input type="checkbox" id="connect">儲存後立即測試並連線（手機可能斷線）</label>
-<button type="submit" id="submit">儲存網路並完成設定 →</button></form>
+<button type="button" id="add" class="secondary">＋ Add another Wi-Fi network</button>
+<label class="checkbox"><input type="checkbox" id="connect">Test and connect now (your phone may disconnect)</label>
+<button type="submit" id="submit">Save networks and finish setup →</button></form>
 <p id="result" class="form-result" role="status"></p>
-<a id="return-app" class="return-app" hidden>返回 APP 確認 ↗</a>'''
+<a id="return-app" class="return-app" hidden>Return to app ↗</a>'''
         script = (Path(__file__).with_name("wifi-setup.js")).read_text()
         config = {"revision": self.state.get("setupRevision", 0), "mode": self.setup_mode,
                   "paired": paired, "returnUrl": APP_URL + "?pairing=return"}
-        return html_page("設定 Wi-Fi", content, "const config=" + json.dumps(config) + ";\n" + script, "phone-setup")
+        return html_page("Configure Wi-Fi", content, "const config=" + json.dumps(config) + ";\n" + script, "phone-setup")
 
     def offline_page(self):
-        content = '''<p class="eyebrow">OFFLINE · 網路中斷</p><h1>航班暫時離線</h1>
-<p>旅客綁定已保留。裝置正在確認網路與雲端服務；恢復後會自動開啟飛機窗。</p>
+        content = '''<p class="eyebrow">OFFLINE · Connection lost</p><h1>Flight temporarily offline</h1>
+<p>Passenger pairing is preserved. The device is checking network and cloud services; the window opens automatically when they return.</p>
 <p id="reason" role="status"></p>
-<button id="wifi-settings">設定 Wi-Fi →</button>'''
+<button id="wifi-settings">Configure Wi-Fi →</button>'''
         script = """document.getElementById('wifi-settings').onclick=async()=>{
 const r=await fetch('/api/setup-mode',{method:'POST',headers:{'Content-Type':'application/json','X-Sleep-Airline-Setup':'1'},body:JSON.stringify({mode:'hotspot'})});if(r.ok)location.replace('/device');};""" + f"""setInterval(async()=>{{try{{const s=await (await fetch('/api/status')).json();
 if(!s.paired)location.replace('/device');
 else if(s.online)location.replace({json.dumps(WINDOW_URL)});
 document.getElementById('reason').textContent=s.message||'';}}catch{{}}}},4000);"""
-        return html_page("暫時離線", content, script)
+        return html_page("Offline", content, script)
 
     def provision(self, ssid, password, grant, setup_code, *, networks=None, connect_now=None):
         networks = validate_networks(networks if networks is not None else [{"ssid": ssid, "password": password}])
@@ -384,10 +384,10 @@ document.getElementById('reason').textContent=s.message||'';}}catch{{}}}},4000);
             if self.busy or not self.valid_setup_code(setup_code) or (self.state.get("passengerId") and not self.reconfiguring):
                 return False
             if not self.state.get("passengerId") and not grant:
-                raise ValueError("請先在 APP 掃描並取得配對授權")
+                raise ValueError("Scan in the app and obtain pairing authorization first.")
             self.busy = True
             self.status = "connecting"
-            self.message = "正在儲存 Wi-Fi…"
+            self.message = "Saving Wi-Fi…"
         # A hotspot has no upstream; at least one reachable network is required.
         connect_now = self.setup_mode == "hotspot" or bool(connect_now)
         Thread(target=self._provision_worker, args=(networks, grant, connect_now), daemon=True).start()
@@ -405,14 +405,14 @@ document.getElementById('reason').textContent=s.message||'';}}catch{{}}}},4000);
                 time.sleep(1.5)  # Return HTTP 202 before switching the single radio.
                 if not self.args.dry_run and previous_mode == "hotspot":
                     subprocess.run(["nmcli", "connection", "down", HOTSPOT_NAME], capture_output=True, timeout=12)
-                self.message = "正在嘗試已儲存網路，教室網路最後嘗試…"
+                self.message = "Trying saved networks, with the classroom network last…"
                 if not self.wifi.connect_saved():
-                    raise RuntimeError("所有已儲存 Wi-Fi 都無法連線，請檢查名稱與密碼。")
+                    raise RuntimeError("All saved Wi-Fi connections failed. Check network names and passwords.")
             elif not self.wifi.current():
-                raise RuntimeError("目前 Wi-Fi 已中斷，請改用裝置暫時熱點。")
+                raise RuntimeError("Wi-Fi disconnected. Switch to the temporary hotspot.")
             self.status = "confirming"
             if not self.state.get("passengerId"):
-                self.message = "Wi-Fi 已儲存，正在確認旅客綁定…"
+                self.message = "Wi-Fi saved. Confirming passenger pairing…"
                 payload = {"deviceId": self.state["deviceId"], "deviceSecret": self.state["deviceSecret"],
                            "setupCode": self.state["setupCode"], "grant": grant}
                 for attempt in range(6):
@@ -435,7 +435,7 @@ document.getElementById('reason').textContent=s.message||'';}}catch{{}}}},4000);
             with self.lock:
                 self.reconfiguring = False
                 self.status = "paired"
-                self.message = "網路已儲存。未在附近的 Wi-Fi 將於下次開機嘗試，密碼尚未驗證。"
+                self.message = "Networks saved. Wi-Fi outside range will be tried at startup; passwords are not verified."
                 self.state.pop("setupCode", None)
                 self.state.pop("hotspotPassword", None)
                 self.persist()
@@ -444,9 +444,9 @@ document.getElementById('reason').textContent=s.message||'';}}catch{{}}}},4000);
             self.online = False
             if isinstance(error, urllib.error.HTTPError) and error.code in (400, 401, 403, 409):
                 self.state["setupExpires"] = 0
-                self.message = "配對授權已失效或衝突，請重新掃碼。已儲存 Wi-Fi 仍保留。"
+                self.message = "Pairing authorization expired or conflicted. Scan again; saved networks are preserved."
             else:
-                self.message = str(error) if isinstance(error, RuntimeError) else "設定尚未完成，請檢查網路後重試。已儲存的 Wi-Fi 仍保留。"
+                self.message = str(error) if isinstance(error, RuntimeError) else "Setup incomplete. Check your network and retry. Saved Wi-Fi is preserved."
             if previous_mode == "lan" and self.wifi.current():
                 self.status = "ready"
             else:
@@ -466,7 +466,7 @@ document.getElementById('reason').textContent=s.message||'';}}catch{{}}}},4000);
                 self.message = ""
         except (OSError, ValueError) as error:
             self.online = False
-            self.message = "Wi-Fi 已連線，但雲端服務暫時無法連接；旅客綁定已保留，稍後重試。"
+            self.message = "Wi-Fi connected, but cloud services are temporarily unreachable. Pairing is preserved; retry later."
             print("Cloud status unavailable: " + type(error).__name__, file=sys.stderr, flush=True)
 
     def initialize_network(self):
@@ -476,7 +476,7 @@ document.getElementById('reason').textContent=s.message||'';}}catch{{}}}},4000);
             self.busy = True
         try:
             self.status = "connecting"
-            self.message = "正在依序嘗試已儲存網路，教室網路最後嘗試…"
+            self.message = "Trying saved networks, with the classroom network last…"
             network = self.wifi.connect_saved()
             if network:
                 self.local_network = network
@@ -487,15 +487,15 @@ document.getElementById('reason').textContent=s.message||'';}}catch{{}}}},4000);
                 else:
                     self.ensure_setup_code()
                     self.status = "ready"
-                    self.message = "手機請連上相同 Wi-Fi，再掃碼設定。"
+                    self.message = "Connect your phone to the same Wi-Fi, then scan the code."
             else:
                 self.reconfiguring = bool(self.state.get("passengerId"))
                 self.start_hotspot()
-                self.message = "已儲存網路皆無法連線，請掃碼更新 Wi-Fi。旅客綁定保留。"
+                self.message = "Saved networks could not connect. Scan to update Wi-Fi. Passenger pairing is preserved."
         except (RuntimeError, OSError, subprocess.TimeoutExpired):
             self.reconfiguring = bool(self.state.get("passengerId"))
             self.start_hotspot()
-            self.message = "Wi-Fi 連線失敗，請使用裝置暫時熱點重新設定。旅客綁定保留。"
+            self.message = "Wi-Fi connection failed. Use the temporary hotspot to configure again. Pairing is preserved."
         finally:
             self.busy = False
 
@@ -588,7 +588,7 @@ def handler_for(kiosk):
                 if (not ipaddress.ip_address(self.client_address[0]).is_loopback
                         or self.headers.get("Origin") not in ("http://127.0.0.1:8766", "http://localhost:8766")
                         or self.headers.get("X-Sleep-Airline-Setup") != "1"):
-                    self.reply(403, '{"error":"請在裝置螢幕切換連線方式"}', "application/json")
+                    self.reply(403, '{"error":"Change connection mode on the device screen."}', "application/json")
                     return
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
@@ -606,28 +606,28 @@ def handler_for(kiosk):
             try:
                 length = int(self.headers.get("Content-Length", "0"))
                 if not 0 < length <= 8192:
-                    raise ValueError("設定資料過大或空白")
+                    raise ValueError("Setup data is too large or empty.")
                 # No cross-origin writes: the APP navigates to /setup first.
                 origin = self.headers.get("Origin")
                 if origin and origin != "http://" + self.headers.get("Host", ""):
-                    self.reply(403, '{"error":"請開啟裝置本機設定頁"}', "application/json")
+                    self.reply(403, '{"error":"Open the device’s local setup page."}', "application/json")
                     return
                 data = json.loads(self.rfile.read(length))
                 if not isinstance(data, dict):
-                    raise ValueError("設定資料不完整")
+                    raise ValueError("Setup data is incomplete.")
                 networks = validate_networks(data.get("networks", [{"ssid": data.get("ssid"), "password": data.get("password", "")}]))
                 grant, code = data.get("grant", ""), data.get("setupCode", "")
                 if not isinstance(grant, str) or len(grant) > 2048 or not isinstance(code, str):
-                    raise ValueError("設定資料不完整")
+                    raise ValueError("Setup data is incomplete.")
                 connect_now = data.get("connectNow", kiosk.setup_mode == "hotspot")
                 if not isinstance(connect_now, bool):
-                    raise ValueError("設定資料不完整")
+                    raise ValueError("Setup data is incomplete.")
                 accepted = kiosk.provision("", "", grant, code, networks=networks, connect_now=connect_now)
             except (ValueError, TypeError) as error:
                 self.reply(400, json.dumps({"error": str(error)}), "application/json")
                 return
             if not accepted:
-                self.reply(409, '{"error":"設定進行中或配對碼已失效，請查看裝置螢幕"}', "application/json")
+                self.reply(409, '{"error":"Setup is in progress or the pairing code has expired. Check the device screen."}', "application/json")
                 return
             self.reply(202, '{"status":"connecting"}', "application/json")
 

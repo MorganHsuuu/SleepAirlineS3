@@ -11,3 +11,5 @@ api/index.js.map
 .env*
 .superpowers/
 .worktrees/
+
+public/english-place-names.js

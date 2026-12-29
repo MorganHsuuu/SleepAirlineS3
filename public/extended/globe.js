@@ -293,18 +293,18 @@ window.ExtendedGlobe = function (select, {trail:journeyTrail=false,onCountry,onD
         const trail=Number.isFinite(stop.trailOpacity);
         node.classList.toggle('trail-pin',trail);
         if (trail) node.style.setProperty('--trail-opacity',stop.trailOpacity);
-        node.setAttribute('aria-label',trail?'回看'+(stop.trailLabel||stop.name):stop.name+'，'+stop.member+'的近況');
+        node.setAttribute('aria-label',trail?'Replay '+(stop.trailLabel||stop.name):stop.name+', '+stop.member+' update');
       }
       const stop=data.find((s) => s.id===id);
       if (stop?.story) {
         const label=document.createElement('small');
-        label.textContent=stop.name+' · 旅程訊息';
+        label.textContent=(window.SleepEnglishPlace?.(stop.name) || stop.name)+' · Travel update';
         const snippet=Array.from(stop.story.text);
         const limit=onStory?82:42;
         const body=document.createElement('span');
         body.textContent=snippet.slice(0,limit).join('')+(snippet.length>limit?'…':'');
         note.replaceChildren(label,body);
-        if (onStory) note.setAttribute('aria-label',label.textContent+'，'+body.textContent+'，查看完整訊息');
+        if (onStory) note.setAttribute('aria-label',label.textContent+', '+body.textContent+'，Read full message');
       }
       request();
     },

@@ -36,6 +36,37 @@ if (!existsSync(isoDest) || statSync(src).mtimeMs > statSync(isoDest).mtimeMs) {
   }
 }
 
+// Preserve the original destination keys in stored flight records. Translate only
+// presentation labels, resolving city/country pairs before bare city names.
+const rows = JSON.parse(readFileSync(src, 'utf8'));
+const englishNames = {};
+const englishRegions = new Intl.DisplayNames('en', { type: 'region' });
+for (const row of rows) {
+  const country = row.country?.length > 2 && !/[\u4e00-\u9fff]/u.test(row.country)
+    ? row.country : (/^[A-Za-z]{2}$/.test(row.country_iso_code || '') ? englishRegions.of(row.country_iso_code.toUpperCase()) : '');
+  if (!country) continue;
+  if (row.country_zh) englishNames[row.country_zh] = country;
+  if (row.city_zh && row.city) {
+    englishNames[row.city_zh] ||= row.city;
+    if (row.country_zh) englishNames[`${row.city_zh}, ${row.country_zh}`] = `${row.city}, ${country}`;
+  }
+}
+englishNames['台北'] = 'Taipei';
+englishNames['台灣'] = 'Taiwan';
+englishNames['墨爾本・澳洲維州'] = 'Melbourne, Victoria, Australia';
+englishNames['墨爾本・美國佛州'] = 'Melbourne, Florida, USA';
+writeFileSync('public/english-place-names.js', `// Generated from cities_data.json
+(function () {
+  const names = ${JSON.stringify(englishNames)};
+  window.SleepEnglishPlace = (value) => {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    const normalized = raw.split(/[,，・]/).map(part => part.trim()).join(', ');
+    return names[raw] || names[normalized] || normalized.split(', ').map(part => names[part] || part).join(', ');
+  };
+})();
+`);
+
 // 同步飛行媒體 scripts/* → public/media/
 const mediaDir = 'public/media';
 const mediaMap = [

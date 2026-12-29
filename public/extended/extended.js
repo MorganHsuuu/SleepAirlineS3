@@ -1,4 +1,5 @@
 'use strict';
+const englishPlace = value => window.SleepEnglishPlace?.(value) || value;
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, content) => {
   const node=document.createElement(tag);
@@ -22,12 +23,12 @@ const storage = {
   write(name,value) { try { localStorage.setItem(name,value); } catch { /* private window */ } },
 };
 const demoStation = {
-  id:'kathmandu',owner:'you',member:'平行的自己',name:'加德滿都',country:'尼泊爾',
+  id:'kathmandu',owner:'you',member:'Parallel self',name:'Kathmandu',country:'Nepal',
   timezone:'Asia/Kathmandu',lat:27.7172,lon:85.324,origin:[121.5654,25.033],arrived:date()-45*60_000,
 };
 const demoStart = [{
   id:'demo-scene',kind:'ai',created:date()-21*60_000,labelTime:'16:20',
-  text:'雨停了。我在佛塔旁的小店喝奶茶，店門一開，整條巷子都聞得到濕磚頭的味道。',
+  text:'The rain stopped. I’m having milk tea near the stupa; the whole alley smells of wet bricks.',
   photo:'/extended/kathmandu.jpg',
 }];
 function demoState() {
@@ -41,16 +42,16 @@ function demoState() {
 }
 const demoArchives = [
   {
-    item:{reference:'demo-ubud',name:'烏布',country:'印尼',timezone:'Asia/Makassar',arrived:date()-29*3600_000,photo:'/extended/ubud-demo.jpg'},
-    station:{...demoStation,id:'demo-ubud',name:'烏布',country:'印尼',timezone:'Asia/Makassar',lat:-8.5098,lon:115.2654},
-    note:'降落後想記得這裡午後的光。',
-    messages:[{id:'ubud-story',kind:'ai',created:date()-29*3600_000,labelTime:'14:05',text:'在走廊邊點了冰檸檬茶，杯墊上有一輛歪歪的腳踏車。'}],
+    item:{reference:'demo-ubud',name:'Ubud',country:'Indonesia',timezone:'Asia/Makassar',arrived:date()-29*3600_000,photo:'/extended/ubud-demo.jpg'},
+    station:{...demoStation,id:'demo-ubud',name:'Ubud',country:'Indonesia',timezone:'Asia/Makassar',lat:-8.5098,lon:115.2654},
+    note:'I wanted to remember the afternoon light here.',
+    messages:[{id:'ubud-story',kind:'ai',created:date()-29*3600_000,labelTime:'14:05',text:'I ordered iced lemon tea beside the corridor. The coaster has a lopsided bicycle on it.'}],
   },
   {
-    item:{reference:'demo-tokyo',name:'東京',country:'日本',timezone:'Asia/Tokyo',arrived:date()-53*3600_000,photo:null},
-    station:{...demoStation,id:'demo-tokyo',name:'東京',country:'日本',timezone:'Asia/Tokyo',lat:35.6762,lon:139.6503},
+    item:{reference:'demo-tokyo',name:'Tokyo',country:'Japan',timezone:'Asia/Tokyo',arrived:date()-53*3600_000,photo:null},
+    station:{...demoStation,id:'demo-tokyo',name:'Tokyo',country:'Japan',timezone:'Asia/Tokyo',lat:35.6762,lon:139.6503},
     note:'',
-    messages:[{id:'tokyo-story',kind:'ai',created:date()-53*3600_000,text:'在月台等了一班車，從車窗看見一排小小的燈。'}],
+    messages:[{id:'tokyo-story',kind:'ai',created:date()-53*3600_000,text:'I waited for a train and saw a row of tiny lights through the window.'}],
   },
 ];
 const demoTimeline = [{...demoStation,reference:'demo-current',photo:demoStart[0].photo,stationId:demoStation.id},...demoArchives.map((a)=>a.item)];
@@ -67,7 +68,7 @@ function syncTheme(theme) {
   document.body.dataset.theme=theme;
   const button=$('theme');
   button.replaceChildren(icon(theme==='night'?'sun':'moon'));
-  button.setAttribute('aria-label',theme==='night'?'切換日航配色':'切換夜航配色');
+  button.setAttribute('aria-label',theme==='night'?'Switch to day mode':'Switch to night mode');
   globe.repaint();
 }
 syncTheme(storage.read('sa-extended-visual')==='night'?'night':'day');
@@ -81,7 +82,7 @@ function saveDemo() {
 function timeString(at,timezone,includeDay=false) {
   if(!Number.isFinite(at)) return '';
   try {
-    return new Intl.DateTimeFormat('zh-TW',{
+    return new Intl.DateTimeFormat('en-US',{
       timeZone:timezone||undefined,hour:'2-digit',minute:'2-digit',hourCycle:'h23',
       ...(includeDay?{month:'numeric',day:'numeric'}:{}),
     }).format(at);
@@ -100,12 +101,12 @@ $('station-card').onclick=() => { const station=archive?archive.station:state.st
 function photoCard(url,landing=false) {
   const wrap=el('div');
   const btn=el('button','photo-card');
-  btn.type='button';btn.setAttribute('aria-label','放大旅行照片');
-  const photo=el('img');photo.src=url;photo.alt=landing?'這次降落的照片':'旅行訊息的照片';photo.decoding='async';
+  btn.type='button';btn.setAttribute('aria-label','Enlarge travel photo');
+  const photo=el('img');photo.src=url;photo.alt=landing?'This arrival’s photo':'Photo from the journey';photo.decoding='async';
   photo.addEventListener('error',()=>{wrap.hidden=true;},{once:true});
   btn.append(photo,icon('expand'));
   btn.onclick=() => { $('lightbox-image').src=url;$('lightbox').showModal(); };
-  wrap.append(btn,el('span','photo-label',landing?'降落風景':'AI 生成照片'));
+  wrap.append(btn,el('span','photo-label',landing?'Arrival view':'AI-generated photo'));
   return wrap;
 }
 function renderMessage(message) {
@@ -113,12 +114,12 @@ function renderMessage(message) {
   const row=el('article','message'+(mine?' mine':''));
   const avatar=el('span','avatar');
   avatar.append(icon(mine?'user':'spark'));
-  const pack=el('div','pack'), meta=el('div','metadata',mine?'你':'AI 分身');
+  const pack=el('div','pack'), meta=el('div','metadata',mine?'You':'Parallel self');
   const stamp=message.labelTime || timeString(message.created,(archive?.item||state.station)?.timezone);
   if(stamp) meta.append(el('time','',stamp));
   const bubble=el('div','bubble');
   if(message.noteMessage) {
-    const label=el('div','note-label');label.append(icon('note'),'降落筆記');
+    const label=el('div','note-label');label.append(icon('note'),'Arrival note');
     bubble.append(label);
   }
   bubble.append(el('p','',message.text));
@@ -128,7 +129,7 @@ function renderMessage(message) {
 }
 function renderTyping() {
   const row=el('div','message typing'), avatar=el('span','avatar'), pack=el('div','pack'), bubble=el('div','bubble');
-  row.setAttribute('aria-label','正在產生回覆');
+  row.setAttribute('aria-label','Generating reply');
   avatar.append(icon('spark'));
   for(let i=0;i<3;i++) bubble.append(el('i'));
   pack.append(bubble);row.append(avatar,pack);
@@ -137,17 +138,17 @@ function renderTyping() {
 function render(scrollToEnd=false) {
   const {station,messages}=archive||state;
   const place=archive?.item||station;
-  $('chat-title').textContent=archive?'旅程回顧':'平行的自己';
+  $('chat-title').textContent=archive?'Past journey':'Parallel self';
   $('latest').hidden=!archive;
   $('quick-row').hidden=Boolean(archive);
   $('composer').hidden=Boolean(archive);
-  $('note-open').lastElementChild.textContent=archive?'查看筆記':'降落筆記';
+  $('note-open').lastElementChild.textContent=archive?'View note':'Arrival note';
   const holder=$('landing-photo');
   holder.replaceChildren();
   if(archive?.item.photo&&!missingPhotos.has(archive.item.reference)) {
     const figure=el('div','landing-card');
     const heading=el('h3');
-    heading.append(icon('photo'),'這次降落的照片');
+    heading.append(icon('photo'),'This arrival’s photo');
     figure.append(heading,photoCard(archive.item.photo,true));
     figure.querySelector('img').addEventListener('error',()=>{holder.replaceChildren();},{once:true});
     holder.append(figure);
@@ -155,14 +156,14 @@ function render(scrollToEnd=false) {
   const latest=messages.findLast((m)=>m.kind==='ai');
   const picked=station && {...station,story:latest};
   renderGlobe(picked);
-  $('source').textContent=mode==='live'?'個人旅程 · Notion 航班':'示範旅程';
-  $('account-label').textContent=mode==='live'?'登出':'連接旅程';
-  $('chat-place').textContent=place ? [place.name,place.country].filter(Boolean).join('・') : '等待下一次降落';
+  $('source').textContent=mode==='live'?'Personal journey · Notion flights':'Demo journey';
+  $('account-label').textContent=mode==='live'?'Sign out':'Connect journey';
+  $('chat-place').textContent=place ? englishPlace([place.name,place.country].filter(Boolean).join(', ')) : 'Waiting for your next arrival';
   $('station-card').hidden=!place;
   $('note-open').disabled=archive?!archive.note:!state.canNote;
-  $('station-name').textContent=place?.name||'';
-  $('station-detail').textContent=place?(mode==='demo'&&!archive?'示範航點':(timeString(place.arrived,place.timezone,true)+' 抵達')):'';
-  $('chat-date').firstElementChild.textContent=place?(mode==='demo'&&!archive?'加德滿都・旅行近況':timeString(place.arrived,place.timezone,true)+' 降落'):'';
+  $('station-name').textContent=englishPlace(place?.name||'');
+  $('station-detail').textContent=place?(mode==='demo'&&!archive?'Demo destination':(timeString(place.arrived,place.timezone,true)+' arrived')):'';
+  $('chat-date').firstElementChild.textContent=place?(mode==='demo'&&!archive?'Kathmandu · Travel update':timeString(place.arrived,place.timezone,true)+' arrival'):'';
   $('ask').disabled=busy||!station||!state.ai;
   $('message').disabled=!station||!state.ai;
   $('send').disabled=busy||!station||!state.ai;
@@ -175,7 +176,7 @@ function render(scrollToEnd=false) {
   if(!archive&&pending) rows.push(renderMessage(pending));
   if(!archive&&busy&&pending!==false) rows.push(renderTyping());
   if(!rows.length) {
-    const msg=archive?'這趟航班當時沒有留下對話。':station?(state.ai?'你可以寫一則降落筆記，或直接和分身說話。':'目前無法連接 AI，你仍可儲存降落筆記。'):'完成降落後，你可以在這裡和分身聊天、寫下筆記。';
+    const msg=archive?'There are no messages from this flight.':station?(state.ai?'Write an arrival note or chat with your parallel self.':'AI is unavailable, but you can still save an arrival note.'):'After landing, chat with your parallel self and write notes here.';
     rows.push(el('p','empty',msg));
   }
   $('messages').replaceChildren(...rows);
@@ -183,8 +184,8 @@ function render(scrollToEnd=false) {
 }
 function renderGlobe(picked) {
   const routes=mode==='live'?timelineItems.filter(item=>item.stationId &&
-    Number.isFinite(item.lat) && Number.isFinite(item.lon)).map(item=>({...item,id:item.stationId})):[];
-  globe.set(picked?[...routes.filter(item=>item.id!==picked.id),picked]:routes,picked?.id);
+    Number.isFinite(item.lat) && Number.isFinite(item.lon)).map(item=>({...item,name:englishPlace(item.name),country:englishPlace(item.country),id:item.stationId})):[];
+  globe.set(picked?[...routes.filter(item=>item.id!==picked.id),{...picked,name:englishPlace(picked.name),country:englishPlace(picked.country)}]:routes,picked?.id);
 }
 async function request(path, body) {
   const response=await fetch(base+path,body===undefined?{cache:'no-store'}:{
@@ -192,7 +193,7 @@ async function request(path, body) {
   });
   if(!response.ok) {
     const result=await response.json().catch(()=>({}));
-    throw new Error(result.error||'目前無法連線，請稍後再試。');
+    throw new Error(result.error||'Unable to connect. Please try again.');
   }
   return response.json();
 }
@@ -211,7 +212,7 @@ async function turn(action,text='') {
   const token=retry?.action===action&&retry?.text===text ? retry.key : id();
   const now=date();
   pending=action==='chat'?{id:token,kind:'human',text,created:now}:
-    action==='note'?{id:token,kind:'human',text:'我剛寫好這次的降落筆記。',created:now,noteMessage:true}:null;
+    action==='note'?{id:token,kind:'human',text:'I just wrote my arrival note.',created:now,noteMessage:true}:null;
   busy=true;feedback('chat-feedback','');render(true);
   try {
     if(mode==='live') {
@@ -226,16 +227,16 @@ async function turn(action,text='') {
       saveDemo();
     }
     retry=null;
-    if(action==='note') feedback('chat-feedback',mode==='live'?'筆記已儲存至 Notion。':'示範筆記已儲存。',true);
+    if(action==='note') feedback('chat-feedback',mode==='live'?'Note saved to Notion.':'Demo note saved.',true);
     if(action==='chat'&&$('message').value.trim()===text) $('message').value='';
   } catch(error) {
     retry={key:token,action,text};
-    feedback('chat-feedback',action==='note'?'筆記已儲存，這次沒取得分身回覆。':error.message);
+    feedback('chat-feedback',action==='note'?'Note saved, but no reply arrived this time.':error.message);
   } finally {
     pending=null;busy=false;render(true);
   }
 }
-$('ask').onclick=()=>turn('chat','你在幹嘛？');
+$('ask').onclick=()=>turn('chat','What are you up to?');
 $('composer').onsubmit=(event)=>{
   event.preventDefault();
   const text=$('message').value.trim();
@@ -255,10 +256,10 @@ $('photo').onclick=async ()=>{
 $('note-open').onclick=()=>{
   if(!archive&&(!state.station||!state.canNote)) return;
   $('note-destination').textContent=archive?archive.item.name:
-    [state.station.name,mode==='live'?'儲存到這筆 Notion 航班':'示範筆記儲存在此裝置'].join(' · ');
+    [englishPlace(state.station.name),mode==='live'?'Save to this Notion flight':'Demo notes are saved on this device'].join(' · ');
   $('note-text').value=archive?.note??state.note;
   $('note-text').readOnly=Boolean(archive);
-  $('note-label').textContent=archive?'當時的筆記':'想記下什麼？';
+  $('note-label').textContent=archive?'Note from that arrival':'What would you like to remember?';
   $('note-help').hidden=Boolean(archive);
   $('note-form').querySelector('button[type=submit]').hidden=Boolean(archive);
   feedback('note-feedback','');
@@ -278,7 +279,7 @@ $('note-form').onsubmit=async (event)=>{
     state.note=result.note;
     if(mode==='demo') saveDemo();
     $('note').close();
-    feedback('chat-feedback',mode==='live'?'筆記已儲存至 Notion。':'示範筆記已儲存。',true);
+    feedback('chat-feedback',mode==='live'?'Note saved to Notion.':'Demo note saved.',true);
     if(note&&state.ai) await turn('note');
   } catch(error) { feedback('note-feedback',error.message); }
   finally { submit.disabled=false; }
@@ -316,19 +317,19 @@ function resetTimeline() {
 function timelineDay(at) {
   const day=new Date(at);
   const key=[day.getFullYear(),day.getMonth()+1,day.getDate()].join('-');
-  return {key,title:(day.getMonth()+1)+'月'+day.getDate()+'日',
-    year:day.getFullYear()+' · '+new Intl.DateTimeFormat('zh-TW',{weekday:'short'}).format(day)};
+  return {key,title:(day.getMonth()+1)+'/'+day.getDate(),
+    year:day.getFullYear()+' · '+new Intl.DateTimeFormat('en-US',{weekday:'short'}).format(day)};
 }
 function makeEntry(item) {
   const entry=el('button','glass timeline-entry');
   entry.type='button';
   entry.setAttribute('aria-pressed',String(archive?.item.reference===item.reference));
-  entry.setAttribute('aria-label',item.name+'，'+timelineDay(item.arrived).title+'降落，打開旅程');
+  entry.setAttribute('aria-label',englishPlace(item.name)+', '+timelineDay(item.arrived).title+' arrival, open journey');
   entry.onclick=()=>openJourney(item);
   const preview=el('span','timeline-preview'), empty=el('span','timeline-placeholder');
   empty.append(icon('photo'));
   preview.append(empty);
-  const unavailable=()=>empty.append(el('span','','沒有降落照片'));
+  const unavailable=()=>empty.append(el('span','','No arrival photo'));
   if(item.photo&&!missingPhotos.has(item.reference)) {
     const picture=el('img');picture.alt='';picture.loading='lazy';picture.decoding='async';
     picture.addEventListener('load',()=>{empty.hidden=true;},{once:true});
@@ -337,8 +338,8 @@ function makeEntry(item) {
     preview.append(picture);
   } else unavailable();
   const copy=el('span','timeline-copy');
-  copy.append(el('strong','',item.name),el('small','',item.country),
-    el('small','timeline-time',(timeString(item.arrived,item.timezone)||'')+(item.timezone?' 目的地時間':' 降落')));
+  copy.append(el('strong','',englishPlace(item.name)),el('small','',englishPlace(item.country)),
+    el('small','timeline-time',(timeString(item.arrived,item.timezone)||'')+(item.timezone?' local time':' arrival')));
   entry.append(preview,copy,icon('arrow'));
   return entry;
 }
@@ -358,11 +359,11 @@ function renderTimeline() {
     row.append(date,entries);
     return row;
   });
-  if(!rows.length&&timelineLoaded) rows.push(el('p','empty','完成降落後，航班與照片會依日期出現在這裡。'));
+  if(!rows.length&&timelineLoaded) rows.push(el('p','empty','After landing, flights and photos will appear here by date.'));
   $('timeline-days').replaceChildren(...rows);
   $('older').hidden=mode!=='live'||(timelineLoaded&&!historyCursor);
   $('older').disabled=timelineBusy;
-  $('older').lastChild.textContent=timelineLoaded?' 載入更早旅程':' 讀取旅程';
+  $('older').lastChild.textContent=timelineLoaded?' Load earlier journeys':' Load journey';
 }
 async function loadTimeline() {
   if(mode!=='live'||timelineBusy||(timelineLoaded&&!historyCursor)) return;
@@ -411,7 +412,7 @@ async function openJourney(item) {
 document.querySelectorAll('[data-close]').forEach((button)=>button.onclick=()=>$(button.dataset.close).close());
 render();renderTimeline();
 if(location.protocol==='file:') {
-  const link=el('a','glass pill quick','到正式網站試聊');
+  const link=el('a','glass pill quick','Chat on the live site');
   link.href='https://sleep-airline-s3.vercel.app/extended/';
   $('quick-row').append(link);
 } else {

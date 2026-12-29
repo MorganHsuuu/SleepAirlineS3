@@ -206,17 +206,17 @@ app.post('/api/reminders/subscribe', async (req, res) => {
     };
 
     if (!isWebPushConfigured()) {
-      res.status(503).json({ error: 'web_push_not_configured', message: '尚未設定 VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY。' });
+      res.status(503).json({ error: 'web_push_not_configured', message: 'VAPID keys have not been configured.' });
       return;
     }
     if (!passengerId || !flightId || !isValidPushSubscription(subscription)) {
-      res.status(400).json({ error: 'invalid_subscription', message: '缺少乘客、航班或推播訂閱資料。' });
+      res.status(400).json({ error: 'invalid_subscription', message: 'Missing passenger, flight, or push subscription.' });
       return;
     }
 
     const activeFlight = await getActiveFlight(passengerId);
     if (!activeFlight || activeFlight.flightId !== flightId) {
-      res.status(409).json({ error: 'no_active_flight', message: '找不到這位乘客目前飛行中的航班。' });
+      res.status(409).json({ error: 'no_active_flight', message: 'No active flight found for this passenger.' });
       return;
     }
 
@@ -250,7 +250,7 @@ app.post('/api/reminders/subscribe', async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -258,13 +258,13 @@ app.post('/api/reminders/unsubscribe', async (req, res) => {
   try {
     const { passengerId, endpoint } = req.body as { passengerId?: string; endpoint?: string };
     if (!passengerId || !endpoint) {
-      res.status(400).json({ error: 'missing_subscription', message: '請提供 passengerId 與 endpoint。' });
+      res.status(400).json({ error: 'missing_subscription', message: 'Passenger ID and endpoint required.' });
       return;
     }
     const removed = await removeLandingReminderByEndpoint(passengerId, endpoint);
     res.json({ ok: true, removed });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -277,7 +277,7 @@ async function handleReminderCron(req: express.Request, res: express.Response) {
     const result = await runLandingReminderCron();
     res.json({ ok: true, result });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 }
 
@@ -301,11 +301,11 @@ app.post('/api/passenger', async (req, res) => {
   try {
     const { passengerId, name, groupId } = req.body;
     if (!isResearchConsentGranted(req.body)) {
-      res.status(403).json({ error: '需同意研究資料使用後才能登機。' });
+      res.status(403).json({ error: 'Research consent is required to board.' });
       return;
     }
     if (!passengerId || !name || !groupId) {
-      res.status(400).json({ error: '請填寫乘客 ID、姓名和小隊 ID。' });
+      res.status(400).json({ error: 'Enter passenger ID, name, and group ID.' });
       return;
     }
     const result = await getOrCreatePassenger(passengerId, name, groupId);
@@ -314,7 +314,7 @@ app.post('/api/passenger', async (req, res) => {
     if (result.passenger.status === 'in_flight' && result.sourcePage) {
       const patch: { passengerName?: string; groupId?: string } = {};
       const incomingName = typeof name === 'string' ? name.trim() : '';
-      if (incomingName && incomingName !== '旅人' && incomingName !== result.passenger.name) {
+      if (incomingName && !['旅人', 'Traveler'].includes(incomingName) && incomingName !== result.passenger.name) {
         patch.passengerName = incomingName;
       }
       if (groupId && groupId !== result.passenger.groupId) patch.groupId = groupId;
@@ -368,7 +368,7 @@ app.post('/api/passenger/avatar', async (req, res) => {
   try {
     const { passengerId, imageDataUrl } = req.body as { passengerId?: string; imageDataUrl?: string };
     if (!passengerId || !imageDataUrl) {
-      res.status(400).json({ error: '請提供乘客 ID 與頭像。' });
+      res.status(400).json({ error: 'Passenger ID and profile picture required.' });
       return;
     }
     const result = await savePassengerIdPhoto(passengerId, imageDataUrl);
@@ -388,16 +388,16 @@ app.post('/api/flight/memo', async (req, res) => {
       textMemo?: string;
     };
     if (!passengerId) {
-      res.status(400).json({ error: '請提供乘客 ID。' });
+      res.status(400).json({ error: 'Passenger ID required.' });
       return;
     }
     const flight = await getActiveFlight(passengerId);
     if (!flight) {
-      res.status(404).json({ error: '找不到進行中的航班。' });
+      res.status(404).json({ error: 'No active flight found.' });
       return;
     }
     if (flightId && flight.flightId !== flightId) {
-      res.status(409).json({ error: '航班已更新，請重新整理。' });
+      res.status(409).json({ error: 'Flight has changed. Please reload.' });
       return;
     }
     const memo = clampTextMemo(textMemo);
@@ -422,13 +422,13 @@ app.post('/api/flight/takeoff', async (req, res) => {
       broadcastStyle = 'formal_captain',
       simulatedTakeoffTime,
       clientTimeZone,
-      locale = 'zh',
+      locale = 'en',
       idPhotoBase64,
     } = req.body;
 
-    if (!passengerId) { res.status(400).json({ error: '請提供乘客 ID。' }); return; }
+    if (!passengerId) { res.status(400).json({ error: 'Passenger ID required.' }); return; }
     if (!isResearchConsentGranted(req.body)) {
-      res.status(403).json({ error: '需同意研究資料使用後才能起飛。' });
+      res.status(403).json({ error: 'Research consent is required to take off.' });
       return;
     }
 
@@ -436,14 +436,14 @@ app.post('/api/flight/takeoff', async (req, res) => {
     if (!passenger.name || !passenger.groupId) {
       res.status(400).json({
         error: 'missing_profile',
-        message: '找不到乘客姓名或小隊，請重新登入後再起飛。',
+        message: 'Passenger name or group not found. Sign in again before takeoff.',
       });
       return;
     }
 
     const existing = await getActiveFlight(passengerId);
     if (existing) {
-      res.status(409).json({ error: 'already_in_flight', message: '你已有一趟尚未降落的航班，請先降落或取消。' });
+      res.status(409).json({ error: 'already_in_flight', message: 'You already have an active flight. Land or cancel it first.' });
       return;
     }
 
@@ -575,7 +575,7 @@ app.post('/api/flight/takeoff', async (req, res) => {
       socialTakeaway: '',
     });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -591,15 +591,15 @@ app.post('/api/flight/land', async (req, res) => {
       broadcastStyle = 'formal_captain',
       simulatedDurationMinutes,
       simulatedLandingTime,
-      locale = 'zh',
+      locale = 'en',
     } = req.body;
-    if (!passengerId) { res.status(400).json({ error: '請提供乘客 ID。' }); return; }
+    if (!passengerId) { res.status(400).json({ error: 'Passenger ID required.' }); return; }
 
     const { passenger } = await getOrCreatePassenger(passengerId, name, groupId);
     const activeFlight = await getActiveFlight(passengerId);
 
     if (!activeFlight) {
-      res.status(404).json({ error: 'no_active_flight', message: '找不到進行中的航班。' });
+      res.status(404).json({ error: 'no_active_flight', message: 'No active flight found.' });
       return;
     }
 
@@ -661,7 +661,7 @@ app.post('/api/flight/land', async (req, res) => {
       groupFlights
     );
 
-    const useMorningVoice = locale !== 'en';
+    const useMorningVoice = locale !== 'en' || req.body?.deferArrivalVoice === true;
 
     const broadcastFallback = () => fallbackCaptainBroadcast(
       'landing',
@@ -759,7 +759,7 @@ app.post('/api/flight/land', async (req, res) => {
       socialTakeaway: '',
     });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -815,9 +815,9 @@ app.post('/api/arrival-voice', async (req, res) => {
   try {
     const flightId = String(req.body?.flightId || '');
     const broadcastStyle = (req.body?.broadcastStyle || 'formal_captain') as BroadcastStyle;
-    if (!flightId) { res.status(400).json({ error: '請提供航班 ID。' }); return; }
+    if (!flightId) { res.status(400).json({ error: 'Flight ID required.' }); return; }
     const flight = await getFlightByFlightId(flightId);
-    if (!flight?.arrivalLocation) { res.status(404).json({ error: '找不到已降落的航班。' }); return; }
+    if (!flight?.arrivalLocation) { res.status(404).json({ error: 'No landed flight found.' }); return; }
 
     const parts = flight.arrivalLocation.split(',').map((s) => s.trim()).filter(Boolean);
     const city = parts[0] || flight.arrivalLocation;
@@ -846,6 +846,7 @@ app.post('/api/arrival-voice', async (req, res) => {
       }),
     ]);
     const morning = await generateMorningArrival({
+      locale: req.body?.locale === 'zh' ? 'zh' : 'en',
       country: known?.country || country,
       city: known?.city || city,
       countryIso: known?.countryIso || local?.countryIso,
@@ -878,7 +879,7 @@ app.post('/api/arrival-voice', async (req, res) => {
     ]);
     res.json({ text: morning.voiceText, speechAudioBase64, imagePrompt: morning.imagePrompt });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -889,16 +890,16 @@ app.post('/api/flight/captain-broadcast', async (req, res) => {
     const flightId = String(req.body?.flightId || '');
     const captainBroadcast = typeof req.body?.captainBroadcast === 'string' ? req.body.captainBroadcast.trim() : '';
     if (!passengerId || !flightId || !captainBroadcast) {
-      res.status(400).json({ error: '請提供乘客、航班與廣播文字。' }); return;
+      res.status(400).json({ error: 'Passenger, flight, and announcement required.' }); return;
     }
     const flight = await getLastLandedFlight(passengerId);
     if (!flight || flight.flightId !== flightId) {
-      res.status(404).json({ error: '找不到這趟已降落航班。' }); return;
+      res.status(404).json({ error: 'Landed flight not found.' }); return;
     }
     await updateFlight(flight.notionId, { captainBroadcast: captainBroadcast.slice(0, 2000) });
     res.json({ ok: true, flightId });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -911,23 +912,23 @@ app.post('/api/flight/sleep-report', async (req, res) => {
     const quality = sleepQuality === '' || sleepQuality == null ? null : Number(sleepQuality);
     const moodAfter = moodAfterRaw === '' || moodAfterRaw == null ? null : Number(moodAfterRaw);
     if (typeof passengerId !== 'string' || !passengerId || typeof flightId !== 'string' || !flightId) {
-      res.status(400).json({ error: '請提供乘客與航班 ID。' }); return;
+      res.status(400).json({ error: 'Passenger and flight ID required.' }); return;
     }
     if (minutes === null && quality === null && moodAfter === null) {
-      res.status(400).json({ error: '請至少填寫一項睡眠回報。' }); return;
+      res.status(400).json({ error: 'Complete at least one sleep report field.' }); return;
     }
     if (minutes !== null && (!Number.isFinite(minutes) || minutes < 0 || minutes > 1440)) {
-      res.status(400).json({ error: '睡眠分鐘數需介於 0 與 1440。' }); return;
+      res.status(400).json({ error: 'Sleep minutes must be between 0 and 1440.' }); return;
     }
     if (quality !== null && (!Number.isInteger(quality) || quality < 1 || quality > 5)) {
-      res.status(400).json({ error: '睡眠品質需介於 1 與 5。' }); return;
+      res.status(400).json({ error: 'Sleep quality must be between 1 and 5.' }); return;
     }
     if (moodAfter !== null && (!Number.isInteger(moodAfter) || moodAfter < 0 || moodAfter > 100)) {
-      res.status(400).json({ error: '睡醒心情需介於 0 與 100。' }); return;
+      res.status(400).json({ error: 'Mood must be between 0 and 100.' }); return;
     }
     const flight = await getLastLandedFlight(passengerId);
     if (!flight || flight.flightId !== flightId) {
-      res.status(404).json({ error: '找不到這趟已降落航班。' }); return;
+      res.status(404).json({ error: 'Landed flight not found.' }); return;
     }
     await updateFlight(flight.notionId, {
       ...(minutes === null ? {} : { selfReportedSleepMinutes: minutes }),
@@ -936,7 +937,7 @@ app.post('/api/flight/sleep-report', async (req, res) => {
     });
     res.json({ ok: true, flightId });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -964,7 +965,7 @@ app.get('/api/flight/progress', async (req, res) => {
     const region = getNarrativeRegion(progress);
     res.json({ activeFlight: { ...flight, flightProgress: progress, narrativeRegion: region } });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -995,7 +996,7 @@ app.get('/api/board', async (req, res) => {
     });
     res.json({ flights: enriched });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -1011,7 +1012,7 @@ app.get('/api/tracking', async (req, res) => {
       flights,
     });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -1021,14 +1022,14 @@ app.get('/api/tracking', async (req, res) => {
 app.post('/api/scenery/preview', async (req, res) => {
   try {
     if (!openAiApiKey()) {
-      res.status(503).json({ error: 'OPENAI_API_KEY 尚未設定。' });
+      res.status(503).json({ error: 'OPENAI_API_KEY is not configured.' });
       return;
     }
     const city = String(req.body?.city || '').trim();
     const country = String(req.body?.country || city).trim();
     const displayName = String(req.body?.displayName || city).trim();
     if (!city) {
-      res.status(400).json({ error: '請提供城市。' });
+      res.status(400).json({ error: 'City required.' });
       return;
     }
     const result = await generateLandingScenery(
@@ -1042,25 +1043,25 @@ app.post('/api/scenery/preview', async (req, res) => {
       }
     );
     if (!result) {
-      res.status(502).json({ error: '風景圖生成失敗。' });
+      res.status(502).json({ error: 'Image generation failed.' });
       return;
     }
     res.json({
       imageUrl: `data:${result.contentType};base64,${result.imageBuffer.toString('base64')}`,
     });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
 app.get('/api/scenery', async (req, res) => {
   try {
     const flightId = req.query.flightId as string;
-    if (!flightId) { res.status(400).json({ error: '請提供 flightId。' }); return; }
+    if (!flightId) { res.status(400).json({ error: 'Flight ID required.' }); return; }
     const scenery = await getLandscapeByFlightId(flightId);
     res.json({ scenery });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -1071,14 +1072,14 @@ app.get('/api/scenery', async (req, res) => {
 app.get('/api/scenery-image', async (req, res) => {
   try {
     const flightId = req.query.flightId as string;
-    if (!flightId) { res.status(400).json({ error: '請提供 flightId。' }); return; }
+    if (!flightId) { res.status(400).json({ error: 'Flight ID required.' }); return; }
     const scenery = await getLandscapeByFlightId(flightId);
     const imageUrl = scenery?.imageUrl;
-    if (!imageUrl) { res.status(404).json({ error: '找不到風景圖。' }); return; }
+    if (!imageUrl) { res.status(404).json({ error: 'Arrival image not found.' }); return; }
 
     if (imageUrl.startsWith('data:')) {
       const match = /^data:([^;,]+)?(;base64)?,(.*)$/.exec(imageUrl);
-      if (!match) { res.status(500).json({ error: '風景圖格式錯誤。' }); return; }
+      if (!match) { res.status(500).json({ error: 'Unexpected image format.' }); return; }
       const buffer = match[2]
         ? Buffer.from(match[3], 'base64')
         : Buffer.from(decodeURIComponent(match[3]), 'utf8');
@@ -1089,12 +1090,12 @@ app.get('/api/scenery-image', async (req, res) => {
     }
 
     const upstream = await fetch(imageUrl);
-    if (!upstream.ok) { res.status(502).json({ error: `風景圖下載失敗（${upstream.status}）。` }); return; }
+    if (!upstream.ok) { res.status(502).json({ error: `Image download failed (${upstream.status}).` }); return; }
     res.setHeader('Content-Type', upstream.headers.get('content-type') ?? 'image/jpeg');
     res.setHeader('Cache-Control', 'private, max-age=600');
     res.send(Buffer.from(await upstream.arrayBuffer()));
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -1124,7 +1125,7 @@ app.get('/api/workshop', async (_req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -1134,7 +1135,7 @@ app.post('/api/broadcast/speech', async (req, res) => {
   try {
     const { text, style, speed } = req.body;
     if (!text || typeof text !== 'string' || !text.trim()) {
-      res.status(400).json({ error: '請提供廣播文字。' });
+      res.status(400).json({ error: 'Announcement text required.' });
       return;
     }
     const pace = typeof speed === 'number' ? speed : 1;
@@ -1143,33 +1144,39 @@ app.post('/api/broadcast/speech', async (req, res) => {
     res.setHeader('Cache-Control', 'private, max-age=3600');
     res.send(audio);
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '語音生成失敗' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Speech generation failed' });
   }
 });
 
 // ── GET /api/approach-voice ───────────────────────────────────────────────────
 // 開窗降落那句短廣播：生成一次後留在記憶體，前端預載後可在手勢當下同步播放
 
-const APPROACH_VOICE_TEXT = '各位旅客，我們即將降落。';
-let approachVoiceCache: Buffer | null = null;
-let approachVoiceJob: Promise<Buffer> | null = null;
+const APPROACH_VOICE_TEXT = { en: 'Passengers, we are about to land.', zh: '各位旅客，我們即將降落。' };
+const approachVoiceCache = new Map<string, Buffer>();
+const approachVoiceJobs = new Map<string, Promise<Buffer>>();
 
-app.get('/api/approach-voice', async (_req, res) => {
+app.get('/api/approach-voice', async (req, res) => {
+  const locale = req.query.locale === 'zh' ? 'zh' : 'en';
   if (!openAiApiKey()) {
-    res.status(404).json({ error: 'OPENAI_API_KEY 尚未設定。' });
+    res.status(404).json({ error: 'OPENAI_API_KEY is not configured.' });
     return;
   }
   try {
-    if (!approachVoiceCache) {
-      approachVoiceJob ||= generateBroadcastSpeech(APPROACH_VOICE_TEXT, 'formal_captain');
-      approachVoiceCache = await approachVoiceJob;
+    if (!approachVoiceCache.has(locale)) {
+      let job = approachVoiceJobs.get(locale);
+      if (!job) {
+        job = generateBroadcastSpeech(APPROACH_VOICE_TEXT[locale], 'formal_captain');
+        approachVoiceJobs.set(locale, job);
+      }
+      approachVoiceCache.set(locale, await job);
+      approachVoiceJobs.delete(locale);
     }
     res.setHeader('Content-Type', 'audio/mpeg');
     res.setHeader('Cache-Control', 'public, max-age=86400');
-    res.send(approachVoiceCache);
+    res.send(approachVoiceCache.get(locale));
   } catch (err) {
-    approachVoiceJob = null;
-    res.status(500).json({ error: err instanceof Error ? err.message : '語音生成失敗' });
+    approachVoiceJobs.delete(locale);
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Speech generation failed' });
   }
 });
 
@@ -1179,17 +1186,17 @@ app.post('/api/scenery/backfill', async (req, res) => {
   try {
     const { flightIds, force } = req.body as { flightIds?: string[]; force?: boolean };
     if (!Array.isArray(flightIds) || flightIds.length === 0) {
-      res.status(400).json({ error: '請提供 flightIds 陣列。' });
+      res.status(400).json({ error: 'Flight IDs array required.' });
       return;
     }
     if (flightIds.length > 10) {
-      res.status(400).json({ error: '一次最多 10 筆。' });
+      res.status(400).json({ error: 'Limit: 10 at a time.' });
       return;
     }
     const results = await backfillSceneryForFlights(flightIds, { force: !!force });
     res.json({ results });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 
@@ -1228,7 +1235,7 @@ app.post('/api/review/register', async (req, res) => {
     setReviewAccountCookie(res, account);
     res.json({ account });
   } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : '註冊失敗' });
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Registration failed' });
   }
 });
 
@@ -1238,7 +1245,7 @@ app.post('/api/review/login', async (req, res) => {
     setReviewAccountCookie(res, account);
     res.json({ account });
   } catch (err) {
-    res.status(401).json({ error: err instanceof Error ? err.message : '登入失敗' });
+    res.status(401).json({ error: err instanceof Error ? err.message : 'Sign-in failed' });
   }
 });
 
@@ -1258,7 +1265,7 @@ app.get('/api/review/samples', async (req, res) => {
           console.error('[review] live flights', err);
           return {
             flights: [] as Awaited<ReturnType<typeof listRecentLiveFlights>>,
-            flightsError: err instanceof Error ? err.message : '真實航班讀取失敗',
+            flightsError: err instanceof Error ? err.message : 'Could not read live flights',
           };
         }),
     ]);
@@ -1286,7 +1293,7 @@ app.get('/api/review/samples', async (req, res) => {
       openaiReady: Boolean(openAiApiKey()),
     });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '讀取測試內容失敗' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Could not load test content' });
   }
 });
 
@@ -1294,20 +1301,20 @@ app.get('/api/review/image', async (req, res) => {
   try {
     const sampleId = String(req.query.sampleId || '');
     if (!sampleId) {
-      res.status(400).json({ error: '請提供 sampleId。' });
+      res.status(400).json({ error: 'Sample ID required.' });
       return;
     }
     const image = await loadReviewImage(sampleId);
     if (!image) {
       res.setHeader('Cache-Control', 'no-store');
-      res.status(404).json({ error: '找不到這張圖。' });
+      res.status(404).json({ error: 'Image not found.' });
       return;
     }
     res.setHeader('Content-Type', image.contentType);
     res.setHeader('Cache-Control', 'private, max-age=600');
     res.send(image.buffer);
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '圖片載入失敗' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Image could not be loaded' });
   }
 });
 
@@ -1328,7 +1335,7 @@ app.get('/api/review/preview', (req, res) => {
     const route = simulateRoute(routeDirection, durationMinutes, landingHour, fromLocation);
     res.json({ route: globePoints(route) });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '預覽航線失敗' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Route preview failed' });
   }
 });
 
@@ -1336,7 +1343,7 @@ app.post('/api/review/generate', async (req, res) => {
   try {
     const kind = String(req.body?.kind || '');
     if (!['flight', 'takeoff', 'landing', 'scenery'].includes(kind)) {
-      res.status(400).json({ error: '請選擇生成航班或生圖。' });
+      res.status(400).json({ error: 'Select flight or image generation.' });
       return;
     }
 
@@ -1349,11 +1356,11 @@ app.post('/api/review/generate', async (req, res) => {
     if (kind === 'scenery') {
       const current = await getReviewSample(String(req.body?.sampleId || ''));
       if (!current) {
-        res.status(400).json({ error: '請先生成一筆起飛與降落。' });
+        res.status(400).json({ error: 'Generate a takeoff and arrival sample first.' });
         return;
       }
       if (!openAiApiKey()) {
-        res.status(400).json({ error: '尚未設定 OPENAI_API_KEY，無法生圖。' });
+        res.status(400).json({ error: 'OPENAI_API_KEY is missing; image generation is unavailable.' });
         return;
       }
       const route = simulateRoute(
@@ -1378,7 +1385,7 @@ app.post('/api/review/generate', async (req, res) => {
         () => null
       );
       if (!generated) {
-        res.status(504).json({ error: '生圖逾時或失敗，請再試一次。', sample: reviewClient(req, current) });
+        res.status(504).json({ error: 'Image generation timed out or failed. Please retry.', sample: reviewClient(req, current) });
         return;
       }
       const imageUrl = await attachReviewImage(
@@ -1434,7 +1441,7 @@ app.post('/api/review/generate', async (req, res) => {
       const takeoffBroadcast = await generateBroadcastWithBudget(
         {
           phase: 'takeoff',
-          passengerName: '旅客',
+          passengerName: 'passenger',
           departureLocation: route.departureLocation,
           arrivalLocation: null,
           narrativeRegion: 'departure_clouds',
@@ -1444,12 +1451,12 @@ app.post('/api/review/generate', async (req, res) => {
           routeDirection,
           style: 'formal_captain',
           localContext: depLocal,
-          locale: 'zh',
+          locale: 'en',
           reviewCalibration: calibration.takeoff || undefined,
         },
         () => fallbackCaptainBroadcast(
-          'takeoff', '旅客', route.departureLocation, null, routeDirection, null,
-          '', depLocal, 'zh'
+          'takeoff', 'passenger', route.departureLocation, null, routeDirection, null,
+          '', depLocal, 'en'
         )
       );
       sample = await updateReviewSample(sample.sampleId, { takeoffBroadcast, phase: 'takeoff' });
@@ -1459,6 +1466,7 @@ app.post('/api/review/generate', async (req, res) => {
 
     if (kind === 'landing') {
       const morning = await generateMorningArrival({
+        locale: 'en',
         country: route.arrivalCountry,
         city: route.arrivalCity,
         countryIso: route.arrivalIso || arrLocal?.countryIso,
@@ -1485,7 +1493,7 @@ app.post('/api/review/generate', async (req, res) => {
       generateBroadcastWithBudget(
         {
           phase: 'takeoff',
-          passengerName: '旅客',
+          passengerName: 'passenger',
           departureLocation: route.departureLocation,
           arrivalLocation: null,
           narrativeRegion: 'departure_clouds',
@@ -1495,15 +1503,16 @@ app.post('/api/review/generate', async (req, res) => {
           routeDirection,
           style: 'formal_captain',
           localContext: depLocal,
-          locale: 'zh',
+          locale: 'en',
           reviewCalibration: calibration.takeoff || undefined,
         },
         () => fallbackCaptainBroadcast(
-          'takeoff', '旅客', route.departureLocation, null, routeDirection, null,
-          '', depLocal, 'zh'
+          'takeoff', 'passenger', route.departureLocation, null, routeDirection, null,
+          '', depLocal, 'en'
         )
       ),
       generateMorningArrival({
+        locale: 'en',
         country: route.arrivalCountry,
         city: route.arrivalCity,
         countryIso: route.arrivalIso || arrLocal?.countryIso,
@@ -1533,7 +1542,7 @@ app.post('/api/review/generate', async (req, res) => {
           sample: reviewClient(req, sample),
           route: globePoints(route),
           review: await getReviewStoreStatus(),
-          warning: '文字已存檔，但尚未設定 OPENAI_API，這次沒有生圖。',
+          warning: 'Text saved; image generation is unavailable because OpenAI is not configured.',
         });
         return;
       }
@@ -1557,7 +1566,7 @@ app.post('/api/review/generate', async (req, res) => {
           sample: reviewClient(req, sample),
           route: globePoints(route),
           review: await getReviewStoreStatus(),
-          warning: '文字已存檔，生圖失敗，請再試一次。',
+          warning: 'Text saved. Image generation failed; please retry.',
         });
         return;
       }
@@ -1576,7 +1585,7 @@ app.post('/api/review/generate', async (req, res) => {
 
     res.json({ sample: reviewClient(req, sample), route: globePoints(route), review: await getReviewStoreStatus() });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '生成失敗' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Generation failed' });
   }
 });
 
@@ -1584,7 +1593,7 @@ app.post('/api/review/comment', async (req, res) => {
   try {
     const account = reviewAccountFromRequest(req);
     if (!account) {
-      res.status(401).json({ error: '請先登入審查帳號。' });
+      res.status(401).json({ error: 'Sign in to a review account first.' });
       return;
     }
     const sampleId = String(req.body?.sampleId || '');
@@ -1592,15 +1601,15 @@ app.post('/api/review/comment', async (req, res) => {
     const comment = String(req.body?.comment || '').trim();
     const rawScore = req.body?.textScore;
     const textScore = rawScore === '' || rawScore == null ? null : normalizeReviewScore(Number(rawScore));
-    if (!sampleId) { res.status(400).json({ error: '請先選一筆測試內容。' }); return; }
+    if (!sampleId) { res.status(400).json({ error: 'Select a sample first.' }); return; }
     if (!comment && !(Number.isFinite(textScore) && textScore >= 1)) {
-      res.status(400).json({ error: '請先寫評論或拉文字評分。' });
+      res.status(400).json({ error: 'Write a comment or choose a text rating.' });
       return;
     }
     if (source === 'live') {
       const flight = await getFlightByFlightId(sampleId);
       if (!flight) {
-        res.status(404).json({ error: '找不到這班真實航班。' });
+        res.status(404).json({ error: 'Live flight not found.' });
         return;
       }
       const overlay = await appendReviewComment(
@@ -1651,7 +1660,7 @@ app.post('/api/review/comment', async (req, res) => {
     const sample = await appendReviewComment(sampleId, comment, account, textScore);
     res.json({ sample: reviewClient(req, sample) });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '評論寫入失敗' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Could not save feedback' });
   }
 });
 
@@ -1665,7 +1674,7 @@ app.post('/api/seed', async (_req, res) => {
       ...result,
     });
   } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : '未知錯誤' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
   }
 });
 

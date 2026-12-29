@@ -35,3 +35,28 @@ test('fallback keeps the local language, neutral arrival greeting and midnight h
     }
   }
 });
+
+test('English arrival fallback preserves the destination, local greeting, time and story context', async () => {
+  const saved = [process.env.OPENAI_API_KEY, process.env.OPENAI_API];
+  delete process.env.OPENAI_API_KEY; delete process.env.OPENAI_API;
+  try {
+    const result = await generateMorningArrival({
+      locale: 'en', country: 'Japan', city: 'Tokyo', countryIso: 'JP',
+      localGreeting: 'こんにちは', localTimeLabel: '當地深夜',
+      weatherSummary: '氣溫 8°C，多雲', previousStory: 'An earlier story',
+      flightDurationMinutes: 480,
+    }, 0);
+    assert.match(result.voiceText, /こんにちは|こんばんは/);
+    assert.match(result.voiceText, /Welcome to Tokyo, Japan/);
+    assert.match(result.voiceText, /already be asleep/);
+    assert.match(result.voiceText, /8 degrees Celsius/);
+    assert.match(result.voiceText, /story you shared earlier/);
+    assert.doesNotMatch(result.voiceText.split('Welcome to Tokyo')[1], /[\u4e00-\u9fff]|good night/i);
+    assert.match(result.imagePrompt, /Tokyo, Japan/);
+    assert.match(result.imagePrompt, /night lighting/i);
+  } finally {
+    for (const [index, name] of ['OPENAI_API_KEY', 'OPENAI_API'].entries()) {
+      if (saved[index] === undefined) delete process.env[name]; else process.env[name] = saved[index];
+    }
+  }
+});

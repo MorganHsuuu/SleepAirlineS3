@@ -17,8 +17,8 @@ self.addEventListener('push', (event) => {
   } catch {
     payload = {};
   }
-  event.waitUntil(self.registration.showNotification(payload.title || '甦醒航班提醒', {
-    body: payload.body || '醒來後記得回到 Sleep Airline 按下「降落」。',
+  event.waitUntil(self.registration.showNotification(payload.title || 'Sleep Airline reminder', {
+    body: payload.body || 'When you wake, return to Sleep Airline and tap Land.',
     tag: payload.tag || LANDING_REMINDER_TAG,
     renotify: false,
     requireInteraction: true,
@@ -44,8 +44,8 @@ self.addEventListener('notificationclick', (event) => {
 self.addEventListener('message', (event) => {
   const data = event.data || {};
   if (data.type !== 'SHOW_LANDING_REMINDER') return;
-  event.waitUntil(self.registration.showNotification(data.title || '甦醒航班提醒', {
-    body: data.body || '醒來後記得回到 Sleep Airline 按下「降落」。',
+  event.waitUntil(self.registration.showNotification(data.title || 'Sleep Airline reminder', {
+    body: data.body || 'When you wake, return to Sleep Airline and tap Land.',
     tag: data.tag || LANDING_REMINDER_TAG,
     renotify: false,
     requireInteraction: true,

@@ -367,7 +367,7 @@ function browserSpeechUsable() {
     if (!window.speechSynthesis) return false;
     const voices = speechSynthesis.getVoices() || [];
     if (!voices.length) return false;
-    return voices.some((voice) => /zh|cmn|chinese|taiwan/i.test(`${voice.lang || ''} ${voice.name || ''}`));
+    return voices.some((voice) => /^en(?:-|$)/i.test(voice.lang || ''));
   } catch {
     return false;
   }
@@ -1104,11 +1104,11 @@ function resetCaptainCarrierToSilent() {
 function speakFromGesture(text) {
   if (!text?.trim() || !window.speechSynthesis) return false;
   const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = 'zh-TW';
+  utter.lang = 'en-US';
   utter.rate = 0.9;
   utter.pitch = 0.95;
   utter.volume = 1;
-  const voice = pickSpeechVoice('zh-TW');
+  const voice = pickSpeechVoice('en-US');
   if (voice) utter.voice = voice;
   try {
     speechSynthesis.resume();
@@ -1259,7 +1259,7 @@ async function playPaChime() {
 
 function pickSpeechVoice(preferredLang) {
   const voices = speechSynthesis.getVoices();
-  const lang = preferredLang || 'zh-TW';
+  const lang = preferredLang || 'en-US';
   const prefix = lang.slice(0, 2);
   return (
     voices.find((v) => v.lang === lang)
@@ -1289,7 +1289,7 @@ function speakTextOnce(text) {
     const start = () => {
     // 開頭短停頓，減少首字「歡迎」被吃掉
     const utter = new SpeechSynthesisUtterance(`… ${text}`);
-    const locale = window.SleepI18n?.getLocale?.() === 'en' ? 'en' : 'zh';
+    const locale = window.SleepI18n?.getLocale?.() === 'zh' ? 'zh' : 'en';
     utter.lang = locale === 'en' ? 'en-US' : 'zh-TW';
     utter.rate = 0.9;
     utter.pitch = 0.95;
@@ -1741,7 +1741,7 @@ const TAKEOFF_BLESSING_EN = 'Sleep Airline, sleep well.';
 
 /** 起飛廣播拆成「即將起飛」與音效後的祝福，避免祝你好眠被 takeoff.mp3 掐掉。 */
 function takeoffAnnouncementParts(text) {
-  const locale = window.SleepI18n?.getLocale?.() === 'en' ? 'en' : 'zh';
+  const locale = window.SleepI18n?.getLocale?.() === 'zh' ? 'zh' : 'en';
   const closing = locale === 'en' ? TAKEOFF_BLESSING_EN : TAKEOFF_BLESSING_ZH;
   let opening = String(text || '').trim()
     .replace(/\s*Sleep Airline 感謝您的搭乘[，,.、]?\s*請好好休息[，,.、]?\s*祝你有個好眠[。．.～~!]*/gu, '')

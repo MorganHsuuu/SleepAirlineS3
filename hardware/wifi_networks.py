@@ -12,17 +12,17 @@ def is_fallback(ssid, configured="T2-308教室"):
 
 def validate_networks(networks):
     if not isinstance(networks, list) or not 1 <= len(networks) <= 10:
-        raise ValueError("請輸入 1 至 10 組 Wi-Fi")
+        raise ValueError("Enter 1–10 Wi-Fi networks.")
     seen = set()
     for network in networks:
         if not isinstance(network, dict):
-            raise ValueError("Wi-Fi 資料不完整")
+            raise ValueError("Wi-Fi details are incomplete.")
         ssid, password = network.get("ssid"), network.get("password", "")
         if not isinstance(ssid, str) or not 1 <= len(ssid.encode()) <= 32 or any(c in ssid for c in "\0\n\r") or ssid in seen:
-            raise ValueError("Wi-Fi 名稱不可空白、重複或超過 32 bytes")
+            raise ValueError("Wi-Fi names must be nonempty, unique, and at most 32 bytes.")
         if not isinstance(password, str) or any(c in password for c in "\0\n\r") or (password and not (
                 8 <= len(password.encode()) <= 63 or re.fullmatch(r"[0-9a-fA-F]{64}", password))):
-            raise ValueError("Wi-Fi 密碼需為 8 至 63 bytes；開放網路可留白")
+            raise ValueError("Wi-Fi passwords must be 8–63 bytes; leave blank for open networks.")
         seen.add(ssid)
     return networks
 
@@ -37,9 +37,9 @@ class WifiNetworks:
             result = subprocess.run(["nmcli", "--escape", "no", *args], capture_output=True, text=True, timeout=timeout)
         except (OSError, subprocess.TimeoutExpired):
             # Never include the command: it may contain a password.
-            raise RuntimeError("Wi-Fi 設定指令無回應，請稍後重試") from None
+            raise RuntimeError("Wi-Fi setup command timed out. Please retry.") from None
         if result.returncode:
-            raise RuntimeError("Wi-Fi 設定失敗，請檢查網路名稱、密碼與裝置權限")
+            raise RuntimeError("Wi-Fi setup failed. Check the network name, password and device permissions.")
         return result.stdout.rstrip("\n")
 
     def current(self):
@@ -118,7 +118,7 @@ class WifiNetworks:
                         self.run("connection", "delete", "uuid", connection)
                     except RuntimeError:
                         pass
-                raise RuntimeError(f"第 {index + 1} 組 Wi-Fi 儲存失敗；前面已儲存的網路仍保留，請修正後重送") from None
+                raise RuntimeError(f"Could not save Wi-Fi network {index + 1}; earlier saved networks are preserved. Correct and resubmit.") from None
 
     def connect_saved(self):
         if self.dry_run:

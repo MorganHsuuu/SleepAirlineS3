@@ -5,14 +5,14 @@
 const FRONTEND_PREVIEW_ONLY = false;
 const $ = (id) => document.getElementById(id);
 const directions = [
-  { key: 'northbound', name: '向北', angle: 0 },
-  { key: 'northeast', name: '東北', angle: 45 },
-  { key: 'eastbound', name: '向東', angle: 90 },
-  { key: 'southeast', name: '東南', angle: 135 },
-  { key: 'southbound', name: '向南', angle: 180 },
-  { key: 'southwest', name: '西南', angle: 225 },
-  { key: 'westbound', name: '向西', angle: 270 },
-  { key: 'northwest', name: '西北', angle: 315 },
+  { key: 'northbound', name: 'North', angle: 0 },
+  { key: 'northeast', name: 'Northeast', angle: 45 },
+  { key: 'eastbound', name: 'East', angle: 90 },
+  { key: 'southeast', name: 'Southeast', angle: 135 },
+  { key: 'southbound', name: 'South', angle: 180 },
+  { key: 'southwest', name: 'Southwest', angle: 225 },
+  { key: 'westbound', name: 'West', angle: 270 },
+  { key: 'northwest', name: 'Northwest', angle: 315 },
 ];
 const tracks = ['wakeup1.mp3', 'wakeup2.mp3', 'wakeup3.mp3', 'wakeup4.mp3'];
 /** Standby photo inside the oval window when OpenAI scenery is skipped or fails. */
@@ -26,25 +26,25 @@ function nextWakeup() {
   return file;
 }
 const demoCities = [
-  { name: '東京', code: 'TYO', country: '日本', lat: 35.6762, lon: 139.6503 },
-  { name: '大阪', code: 'OSA', country: '日本', lat: 34.6937, lon: 135.5023 },
-  { name: '首爾', code: 'SEL', country: '韓國', lat: 37.5665, lon: 126.978 },
-  { name: '上海', code: 'SHA', country: '中國', lat: 31.2304, lon: 121.4737 },
-  { name: '香港', code: 'HKG', country: '中國', lat: 22.3193, lon: 114.1694 },
-  { name: '馬尼拉', code: 'MNL', country: '菲律賓', lat: 14.5995, lon: 120.9842 },
-  { name: '曼谷', code: 'BKK', country: '泰國', lat: 13.7563, lon: 100.5018 },
-  { name: '新加坡', code: 'SIN', country: '新加坡', lat: 1.3521, lon: 103.8198 },
-  { name: '胡志明市', code: 'SGN', country: '越南', lat: 10.8231, lon: 106.6297 },
-  { name: '札幌', code: 'CTS', country: '日本', lat: 43.0618, lon: 141.3545 },
-  { name: '沖繩', code: 'OKA', country: '日本', lat: 26.2124, lon: 127.6809 },
-  { name: '臺中', code: 'RMQ', country: '臺灣', lat: 24.1477, lon: 120.6736 },
-  { name: '高雄', code: 'KHH', country: '臺灣', lat: 22.6273, lon: 120.3014 },
+  { name: 'Tokyo', code: 'TYO', country: 'Japan', lat: 35.6762, lon: 139.6503 },
+  { name: 'Osaka', code: 'OSA', country: 'Japan', lat: 34.6937, lon: 135.5023 },
+  { name: 'Seoul', code: 'SEL', country: 'South Korea', lat: 37.5665, lon: 126.978 },
+  { name: 'Shanghai', code: 'SHA', country: 'China', lat: 31.2304, lon: 121.4737 },
+  { name: 'Hong Kong', code: 'HKG', country: 'China', lat: 22.3193, lon: 114.1694 },
+  { name: 'Manila', code: 'MNL', country: 'Philippines', lat: 14.5995, lon: 120.9842 },
+  { name: 'Bangkok', code: 'BKK', country: 'Thailand', lat: 13.7563, lon: 100.5018 },
+  { name: 'Singapore', code: 'SIN', country: 'Singapore', lat: 1.3521, lon: 103.8198 },
+  { name: 'Ho Chi Minh City', code: 'SGN', country: 'Vietnam', lat: 10.8231, lon: 106.6297 },
+  { name: 'Sapporo', code: 'CTS', country: 'Japan', lat: 43.0618, lon: 141.3545 },
+  { name: 'Okinawa', code: 'OKA', country: 'Japan', lat: 26.2124, lon: 127.6809 },
+  { name: 'Taichung', code: 'RMQ', country: 'Taiwan', lat: 24.1477, lon: 120.6736 },
+  { name: 'Kaohsiung', code: 'KHH', country: 'Taiwan', lat: 22.6273, lon: 120.3014 },
 ];
 const state = {
   mode: 'preview', researchFlight: false, stage: 'ready', direction: 2, sound: true,
   profile: null, activeFlight: null, lastFlight: null, takeoffAt: null,
   nextOrigin: null,
-  origin: { name: '臺北', code: 'TPE', country: '臺灣', lat: 25.033, lon: 121.5654 },
+  origin: { name: 'Taipei', code: 'TPE', country: 'Taiwan', lat: 25.033, lon: 121.5654 },
   destination: null, busy: false, shadeHold: false, sceneryUrl: null, openaiReady: false,
   sleepDial: false, landedLegReady: false,
 };
@@ -52,7 +52,8 @@ let clockTimer = null;
 let toastTimer = null;
 
 function delay(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
-function cityOnly(name) { return String(name || '').split(',')[0].trim() || '未知的遠方'; }
+function englishPlace(name) { return window.SleepEnglishPlace?.(name) || String(name || ''); }
+function cityOnly(name) { return englishPlace(name).split(',')[0].trim() || 'Unknown destination'; }
 function finiteCoordinate(value, fallback) {
   return value === null || value === undefined || value === '' ? fallback : (Number.isFinite(Number(value)) ? Number(value) : fallback);
 }
@@ -62,10 +63,10 @@ function codeFor(name) {
 }
 function locationFromFlight(flight, prefix) {
   const raw = String(flight?.[prefix + 'Location'] || '');
-  const parts = raw.split(',').map((part) => part.trim()).filter(Boolean);
+  const parts = englishPlace(raw).split(',').map((part) => part.trim()).filter(Boolean);
   const knownCity = demoCities.find((city) => city.name === parts[0]);
   return {
-    name: parts[0] || '臺北',
+    name: parts[0] || 'Taipei',
     country: parts.length > 1 ? parts.at(-1) : (knownCity?.country || ''),
     code: codeFor(raw),
     lat: finiteCoordinate(flight?.[prefix + 'Latitude'], 25.033),
@@ -89,7 +90,7 @@ function setInflightStandby(inflight) {
   if (!img) return;
   if (!inflight) img.src = CLOUD_STANDBY;
   img.classList.toggle('is-inflight', !!inflight);
-  img.alt = inflight ? '飛行中的窗外' : '晨光中的雲層';
+  img.alt = inflight ? 'View in flight' : 'Clouds at dawn';
   $('window-glass')?.classList.toggle('inflight-active', !!inflight);
   $('inflight-scene')?.classList.toggle('is-on', !!inflight && img.classList.contains('visible'));
 }
@@ -312,15 +313,15 @@ function render() {
   $('flight-duration').textContent = state.takeoffAt ? formatTime(Date.now() - state.takeoffAt) : '00:00';
   $('from-city').textContent = state.origin.name;
   $('from-code').textContent = state.origin.code;
-  $('to-city').textContent = state.destination?.name || '未知的遠方';
+  $('to-city').textContent = state.destination?.name || 'Unknown destination';
   $('to-code').textContent = state.destination?.code || '???';
   paintLeg();
   const labels = {
-    ready: ['準備啟程', '用手從窗頂拉到窗底，把窗簾完整拉下，航班就會起飛。', 'READY', '等待登機', 'BOARDING'],
-    takeoff: ['正在起飛', '機長廣播中。窗外的故事即將開始。', 'TAKEOFF', '起飛中', 'DEPARTING'],
-    cruise: ['飛行途中', '準備好了，就從窗底把窗簾完整拉到窗頂，打開窗戶降落。', 'IN FLIGHT', '飛行中', 'CRUISING'],
-    landing: ['即將降落', '機長帶你穿越雲層，前往新的風景。', 'ARRIVING', '降落中', 'ARRIVING'],
-    landed: ['你已抵達', '一段新的風景正在窗外等你。也可以再次選擇航向。', 'ARRIVED', '已抵達', 'ARRIVED'],
+    ready: ['Ready to depart', 'Pull the shade from top to bottom to take off.', 'READY', 'Awaiting boarding', 'BOARDING'],
+    takeoff: ['Taking off', 'The captain is speaking. Your journey is about to begin.', 'TAKEOFF', 'Taking off', 'DEPARTING'],
+    cruise: ['In flight', 'When you are ready, raise the shade all the way to land.', 'IN FLIGHT', 'In flight', 'CRUISING'],
+    landing: ['Approaching landing', 'Your captain guides you through the clouds toward a new view.', 'ARRIVING', 'Landing', 'ARRIVING'],
+    landed: ['You have arrived', 'A new view awaits outside. Choose another heading whenever you are ready.', 'ARRIVED', 'Arrived', 'ARRIVED'],
   };
   const [head, copy, indicator, routeStatus, phase] = labels[state.stage];
   $('action-heading').textContent = head;
@@ -328,14 +329,14 @@ function render() {
   $('stage-indicator').textContent = indicator;
   $('route-status').textContent = routeStatus;
   $('window-phase').textContent = phase;
-  $('sound-toggle').textContent = state.sound ? '聲音開啟' : '聲音關閉';
+  $('sound-toggle').textContent = state.sound ? 'Sound on' : 'Sound off';
   $('sound-toggle').setAttribute('aria-pressed', String(state.sound));
-  $('sound-label').textContent = landed ? '甦醒音景已漸弱' : '音樂與機長廣播隨航程轉場';
+  $('sound-label').textContent = landed ? 'Arrival soundscape fading' : 'Music and captain announcements follow your journey';
   if (!state.sleepDial) {
     const heading = document.querySelector('.direction-heading h2');
     const hint = document.querySelector('.direction-heading > span');
-    if (heading) heading.textContent = '航向選擇';
-    if (hint) hint.textContent = '拖動旋鈕';
+    if (heading) heading.textContent = 'Choose heading';
+    if (hint) hint.textContent = 'Turn the dial';
     document.querySelector('.dial-wrap')?.classList.remove('is-sleep');
   }
 }
@@ -343,7 +344,7 @@ function applyWindowOnly(on) {
   document.body.classList.toggle('window-only', on);
   const button = $('view-toggle');
   if (!button) return;
-  button.textContent = on ? '完整介面' : '只有窗戶';
+  button.textContent = on ? 'Full view' : 'Window only';
   button.setAttribute('aria-pressed', String(on));
   localStorage.setItem('sleepAirlineS3WindowOnly', on ? '1' : '0');
 }
@@ -371,19 +372,19 @@ function applyPassengerOrigin(passenger) {
   if (!passenger?.currentLocation) return;
   state.origin = {
     name: cityOnly(passenger.currentLocation),
-    country: String(passenger.currentLocation).split(',')[1]?.trim() || '',
+    country: englishPlace(passenger.currentLocation).split(',').at(-1)?.trim() || '',
     code: codeFor(passenger.currentLocation),
     lat: finiteCoordinate(passenger.currentLatitude, 25.033),
     lon: finiteCoordinate(passenger.currentLongitude, 121.5654),
   };
-  $('window-caption').textContent = `${state.origin.name}上空 · 等待出發`;
+  $('window-caption').textContent = `Above ${state.origin.name} · Ready to depart`;
 }
 function ensureGuestProfile() {
   if (state.profile?.passengerId && state.profile?.name && state.profile?.groupId) return;
   let guest = null;
   try { guest = JSON.parse(localStorage.getItem('sleepAirlineS3Guest') || 'null'); } catch { guest = null; }
   if (!guest?.passengerId || !guest?.name || !guest?.groupId) {
-    guest = { passengerId: `G${Date.now().toString(36).toUpperCase()}`, name: '旅人', groupId: '0001' };
+    guest = { passengerId: `G${Date.now().toString(36).toUpperCase()}`, name: 'Traveler', groupId: '0001' };
     localStorage.setItem('sleepAirlineS3Guest', JSON.stringify(guest));
   }
   state.profile = guest;
@@ -392,7 +393,7 @@ function flightBody() {
   ensureGuestProfile();
   return {
     passengerId: state.profile.passengerId, name: state.profile.name,
-    groupId: state.profile.groupId, locale: 'zh',
+    groupId: state.profile.groupId, locale: 'en', deferArrivalVoice: true,
   };
 }
 async function doLogin(event) {
@@ -423,7 +424,7 @@ async function doLogin(event) {
     $('profile-dialog').close();
     $('profile-hint').textContent = '';
     render();
-    if (state.stage === 'ready') showToast(`歡迎登機，${name}。`);
+    if (state.stage === 'ready') showToast(`Welcome aboard, ${name}.`);
   } catch (error) { $('profile-hint').textContent = error.message; }
   finally { $('btn-login').disabled = false; }
 }
@@ -449,7 +450,7 @@ function adoptInFlight(flight) {
   setInflightStandby(true);
   setScene('clouds');
   setShade('closed');
-  $('window-caption').textContent = '雲層上方 · 飛行中';
+  $('window-caption').textContent = 'Above the clouds · In flight';
   render();
 }
 function adoptLanded(flight) {
@@ -472,7 +473,7 @@ function adoptLanded(flight) {
   image.classList.remove('is-inflight', 'developing');
   image.src = ARRIVAL_FALLBACK;
   setScene('arrival');
-  $('window-caption').textContent = `已抵達 ${arrival.name}`;
+  $('window-caption').textContent = `Arrived in ${arrival.name}`;
   render();
 }
 function whenImageReady(img) {
@@ -539,7 +540,7 @@ async function restoreNotionFlight(passengerResult) {
     if (flightKey(state.activeFlight) !== flightKey(active)) adoptInFlight(active);
     rememberFlightView();
     const headingName = directions[state.direction]?.name || '';
-    showToast(headingName ? `航班仍在飛行，航向${headingName}` : '航班仍在飛行');
+    showToast(headingName ? `Still in flight, heading ${headingName}` : 'Still in flight');
     return;
   }
   const landed = passengerResult?.lastLandedFlight;
@@ -550,7 +551,7 @@ async function restoreNotionFlight(passengerResult) {
     void applyStoredScenery(landed).then(() => rememberFlightView());
     void loadWeather(place).then((weather) => {
       if (weather && state.stage === 'landed' && state.destination?.name === place?.name) {
-        void showWeatherCard(place, weather, { kicker: '上次降落' });
+        void showWeatherCard(place, weather, { kicker: 'Last arrival' });
       }
     }).catch(() => {});
     return;
@@ -623,9 +624,9 @@ async function doTakeoff() {
   clearTimeout(compassTimer);
   hideGlassPanel('glass-compass');
   window.BroadcastAudio?.primeFromUserGesture?.();
-  $('window-caption').textContent = '舷窗已關閉 · 準備起飛';
-  const sleepCue = ['請輕輕閉上眼睛。', '把肩膀放下就好。', '把今天留在地面。'][Math.floor(Math.random() * 3)];
-  const localLine = `各位旅客，歡迎搭乘甦醒航班。今天我們從${state.origin.name}出發，朝${directions[state.direction].name}飛行。${sleepCue}我們即將起飛。Sleep Airline 感謝您的搭乘，請好好休息，祝你有個好眠。`;
+  $('window-caption').textContent = 'Window shade closed · Ready for takeoff';
+  const sleepCue = ['Gently close your eyes. ', 'Let your shoulders relax. ', 'Leave today on the ground. '][Math.floor(Math.random() * 3)];
+  const localLine = `Welcome aboard Sleep Airline, this is your captain. We are departing ${state.origin.name}, heading ${directions[state.direction].name.toLowerCase()}. ${sleepCue}We are about to take off. Sleep Airline thanks you for flying with us. Please rest well, and sleep well.`;
   // 塔台聲循環到廣播文字＋語音備妥 → captain.mp3 → captain 一結束立刻接語音
   let markSpeechReady = () => {};
   const speechReady = new Promise((resolve) => { markSpeechReady = resolve; });
@@ -653,7 +654,7 @@ async function doTakeoff() {
       text = localLine;
     }
     const parts = window.BroadcastAudio?.takeoffAnnouncementParts?.(text)
-      || { opening: text, closing: 'Sleep Airline 祝你好眠。' };
+      || { opening: text, closing: 'Sleep Airline, sleep well.' };
     const useOpenAIVoice = !!(state.sound && parts.opening && (speech || state.openaiReady) && window.BroadcastAudio?.prepareTakeoffSpeech);
     const prepared = useOpenAIVoice
       ? await BroadcastAudio.prepareTakeoffSpeech(parts.opening, null, 'formal_captain', 0.9).catch(() => null)
@@ -673,7 +674,7 @@ async function doTakeoff() {
         await BroadcastAudio.waitForSpeechComplete?.({ maxMs: 120000, quietMs: 350 });
       }
     }
-    setCeremony('TAKING OFF', '飛機正在穿越雲層…');
+    setCeremony('TAKING OFF', 'Flying through the clouds…');
     if (state.sound) {
       await BroadcastAudio?.playFlightSfx?.('/media/takeoff.mp3', {
         loop: false, volume: 0.45, fadeInMs: 400, fadeOutMs: 1400,
@@ -687,7 +688,7 @@ async function doTakeoff() {
     setScene('clouds'); setShade('closed');
     state.stage = 'cruise'; render();
     void applyDestinationSky(state.destination || destinationFor(state.direction));
-    $('window-caption').textContent = '雲層上方 · 飛行中';
+    $('window-caption').textContent = 'Above the clouds · In flight';
     hideCeremony();
     if (state.researchFlight) { void fetchBoard().catch(() => {}); }
   } catch (error) {
@@ -696,7 +697,7 @@ async function doTakeoff() {
     await BroadcastAudio?.stopFlightSfx?.({ fade: false });
     await BroadcastAudio?.stopCaptainIntro?.();
     hideCeremony(); setInflightStandby(false); setShade('open'); state.stage = 'ready'; state.researchFlight = false; render();
-    showToast(`起飛失敗：${error.message}`);
+    showToast(`Takeoff failed: ${error.message}`);
   } finally { state.busy = false; }
 }
 async function requestScenery(flightId) {
@@ -804,7 +805,7 @@ function playGlassRoute({ minutes, distanceKm, from, to }) {
   const panel = $('glass-route');
   const glass = $('window-glass');
   window.getSelection?.()?.removeAllRanges();
-  $('glass-time').textContent = `${Math.round(distanceKm).toLocaleString('zh-Hant')} km`;
+  $('glass-time').textContent = `${Math.round(distanceKm).toLocaleString('en-US')} km`;
   $('glass-to').textContent = '';
   $('glass-meta').textContent = formatFlightSpan(minutes);
   $('glass-pin-from').textContent = from;
@@ -966,7 +967,7 @@ function revealArrivalImage(url, late = false) {
   };
   preload.src = url;
 }
-const APPROACH_VOICE_KEY = 'sleepAirlineS3ApproachVoice';
+const APPROACH_VOICE_KEY = 'sleepAirlineS3ApproachVoice_en_v1';
 let approachVoiceAudio = null;
 
 function attachApproachVoice(base64) {
@@ -990,7 +991,7 @@ function blobToBase64(blob) {
   });
 }
 
-/** 「各位旅客，我們即將降落。」預先生成的機長語音：localStorage 優先，沒有才向後端取一次 */
+/** Preload the English approach announcement once per device. */
 function preloadApproachVoice() {
   let cached = null;
   try { cached = localStorage.getItem(APPROACH_VOICE_KEY); } catch { cached = null; }
@@ -999,7 +1000,7 @@ function preloadApproachVoice() {
     return;
   }
   if (FRONTEND_PREVIEW_ONLY || !state.openaiReady) return;
-  void fetch('/api/approach-voice')
+  void fetch('/api/approach-voice?locale=en')
     .then((res) => (res.ok ? res.blob() : null))
     .then(async (blob) => {
       if (!blob?.size || !blob.type.startsWith('audio/')) return;
@@ -1041,8 +1042,8 @@ async function doLand() {
     await window.BroadcastAudio?.playApproachClip?.().catch(() => false);
   })();
   primeLandingVideos();
-  setCeremony('ROUTE CONNECTING', '正在離開雲層，升上高空…');
-  $('window-caption').textContent = '正在確認航線';
+  setCeremony('ROUTE CONNECTING', 'Climbing above the clouds…');
+  $('window-caption').textContent = 'Confirming your route';
   try {
     let sceneryJob = Promise.resolve(null);
     let voiceJob = Promise.resolve(null);
@@ -1053,7 +1054,7 @@ async function doLand() {
       const elapsedMin = state.takeoffAt ? Math.max(1, Math.round((Date.now() - state.takeoffAt) / 60000)) : 1;
       const minutes = state.lastFlight?.flightDurationMinutes || elapsedMin;
       const distanceKm = state.lastFlight?.estimatedFlightDistanceKm || Math.max(12, minutes * 12);
-      $('glass-time').textContent = `${Math.round(distanceKm).toLocaleString('zh-Hant')} km`;
+      $('glass-time').textContent = `${Math.round(distanceKm).toLocaleString('en-US')} km`;
       $('glass-meta').textContent = formatFlightSpan(minutes);
       if (state.stage !== 'landing' && state.stage !== 'landed') return;
       setCeremony('YOUR JOURNEY', `${state.origin.name}  →  ${place.name}`);
@@ -1074,12 +1075,12 @@ async function doLand() {
         })
         .catch((landError) => {
           console.warn('live land failed, continuing locally', landError);
-          showToast(`連線降落未寫入：${landError.message}`);
+          showToast(`Landing could not be saved online: ${landError.message}`);
           return null;
         });
       voiceJob = landPromise.then((data) => {
         if (!data?.flight?.flightId || !state.openaiReady) return null;
-        return api('POST', '/api/arrival-voice', { flightId: data.flight.flightId, broadcastStyle: 'formal_captain' }, 120000)
+        return api('POST', '/api/arrival-voice', { flightId: data.flight.flightId, broadcastStyle: 'formal_captain', locale: 'en' }, 120000)
           .then(async (voice) => {
             if (!voice?.text || !state.sound || !window.BroadcastAudio?.prepareTakeoffSpeech) return { voice, prepared: null };
             const prepared = await BroadcastAudio.prepareTakeoffSpeech(voice.text, voice.speechAudioBase64 || null).catch(() => null);
@@ -1102,7 +1103,7 @@ async function doLand() {
     if (!state.destination) state.destination = destinationFor(state.direction);
     paintDestCopy(state.destination);
     weatherJob ||= loadWeather(state.destination);
-    const landingLine = () => `${landingOpeningForPlace(state.destination)} Sleep Airline 已抵達${state.destination.name}。窗外的風景正慢慢亮起來。歡迎抵達${state.destination.name}。`;
+    const landingLine = () => `${landingOpeningForPlace(state.destination)} Sleep Airline has arrived in ${state.destination.name}. A new view is coming into focus outside. Welcome to ${state.destination.name}.`;
     const fallbackVoiceP = state.sound && window.BroadcastAudio?.prepareTakeoffSpeech
       ? BroadcastAudio.prepareTakeoffSpeech(landingLine())
         .then((prepared) => (prepared ? BroadcastAudio.decodePreparedSpeech(prepared) : null))
@@ -1119,7 +1120,7 @@ async function doLand() {
     });
     $('glass-to').textContent = '';
     await routeVisual;
-    $('window-caption').textContent = `降入 ${state.destination.name} 的雲層`;
+    $('window-caption').textContent = `Descending into the clouds above ${state.destination.name}`;
     $('glass-route').classList.add('is-leaving');
     resetLandingCloudScene();
     setScene('cloud-approach', { holdInflight: true });
@@ -1131,7 +1132,7 @@ async function doLand() {
     $('inflight-scene')?.classList.remove('is-on');
     $('window-glass')?.classList.remove('inflight-active');
     await delay(500);
-    $('window-caption').textContent = '穿越雲層 · 緩緩下降';
+    $('window-caption').textContent = 'Through the clouds · Descending';
     $('window-glass').classList.remove('cloud-entering', 'destination-zoom', 'revealing', 'sky-soft');
     hideGlassPanel('glass-route');
     void sceneryJob.then((url) => {
@@ -1150,7 +1151,7 @@ async function doLand() {
       state.sceneryUrl = null;
       finalImage = ARRIVAL_FALLBACK;
     }
-    $('window-caption').textContent = '即將著陸';
+    $('window-caption').textContent = 'Touching down soon';
     if (state.sound) void BroadcastAudio?.stopFlightSfx?.({ fade: true, ms: 700 });
     else void BroadcastAudio?.stopFlightSfx?.({ fade: false });
 
@@ -1237,7 +1238,7 @@ async function doLand() {
     await BroadcastAudio?.stopFlightSfx?.({ fade: false });
     await BroadcastAudio?.fadeOutLandingMusic?.({ ms: 500 });
     state.stage = 'cruise'; setInflightStandby(true); setScene('clouds'); setShade('closed'); render();
-    showToast(`降落失敗：${error.message}`);
+    showToast(`Landing failed: ${error.message}`);
   } finally { state.busy = false; }
 }
 async function submitSleepReport(event) {
@@ -1247,25 +1248,25 @@ async function submitSleepReport(event) {
   const minutes = rawMinutes === '' ? null : Number(rawMinutes);
   const quality = rawQuality === '' ? null : Number(rawQuality);
   if (minutes === null && quality === null) {
-    $('sleep-report-hint').textContent = '請至少填寫一項；若不想回報可直接關閉。'; return;
+    $('sleep-report-hint').textContent = 'Complete at least one field, or close the report to skip it.'; return;
   }
   if (minutes !== null && (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440)) {
-    $('sleep-report-hint').textContent = '分鐘數請填 0 到 1440 的整數。'; return;
+    $('sleep-report-hint').textContent = 'Enter a whole number between 0 and 1440 minutes.'; return;
   }
   const button = $('sleep-report-submit');
   button.disabled = true;
   $('sleep-report-hint').textContent = '';
   try {
     if (state.researchFlight) {
-      if (!state.profile || !state.lastFlight?.flightId) throw new Error('目前沒有可回報的航班。');
+      if (!state.profile || !state.lastFlight?.flightId) throw new Error('There is no flight to report.');
       await api('POST', '/api/flight/sleep-report', {
         passengerId: state.profile.passengerId,
         flightId: state.lastFlight.flightId,
         selfReportedSleepMinutes: minutes,
         sleepQuality: quality,
       });
-      showToast('睡眠回報已儲存至 S3。');
-    } else showToast('本機體驗已完成，睡眠回報未上傳研究資料庫。');
+      showToast('Sleep report saved to S3.');
+    } else showToast('Local experience complete. The sleep report was not uploaded.');
     $('sleep-report-dialog').close();
   } catch (error) { $('sleep-report-hint').textContent = error.message; }
   finally { button.disabled = false; }
@@ -1315,8 +1316,8 @@ function paintSleep(percent) {
   const pointer = $('dial-pointer');
   pointer.style.transition = 'none';
   pointer.style.transform = `translate(-50%,-100%) rotate(${p * 3.6}deg)`;
-  $('direction-name').textContent = '心情';
-  $('direction-dial').setAttribute('aria-valuetext', '心情');
+  $('direction-name').textContent = 'Mood';
+  $('direction-dial').setAttribute('aria-valuetext', 'Mood');
 }
 function offerSleepDial() {
   return new Promise((resolve) => {
@@ -1333,7 +1334,7 @@ function offerSleepDial() {
     }
     const askTimer = setTimeout(() => sleepGlass?.classList.add('is-ask'), 1100);
     const ringTimer = setTimeout(() => sleepGlass?.classList.add('is-ring'), 2600);
-    document.querySelector('.direction-heading h2').textContent = '昨夜睡得如何';
+    document.querySelector('.direction-heading h2').textContent = 'How did you sleep?';
     document.querySelector('.direction-heading > span').textContent = '轉動旋鈕';
     $('direction-dial').style.opacity = '1';
     $('direction-dial').setAttribute('aria-disabled', 'false');
@@ -1611,7 +1612,7 @@ async function init() {
   if (!FRONTEND_PREVIEW_ONLY) {
     void fetch('/country-iso.json').then((res) => res.json()).then((data) => { countryIsoMap = data; }).catch(() => { countryIsoMap = {}; });
   }
-  $('mode-label').textContent = state.mode === 'live' ? '連線航班' : '獨立體驗';
+  $('mode-label').textContent = state.mode === 'live' ? 'Online flight' : 'Offline experience';
   applyWindowOnly(true);
   window.addEventListener('wheel', (event) => { if (event.ctrlKey) event.preventDefault(); }, { passive: false });
   window.addEventListener('gesturestart', (event) => event.preventDefault());
@@ -1648,7 +1649,7 @@ async function init() {
       const config = await api('GET', '/api/config', undefined, 5000);
       state.openaiReady = Boolean(config.openaiReady);
       state.mode = config.dataMode === 'live' && (config.notionReady || config.notionConfigured) ? 'live' : 'preview';
-      $('mode-label').textContent = state.mode === 'live' ? '連線航班' : '獨立體驗';
+      $('mode-label').textContent = state.mode === 'live' ? 'Online flight' : 'Offline experience';
     } catch { /* 已經先把窗戶打開 */ }
   }
   preloadApproachVoice();

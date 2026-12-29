@@ -292,3 +292,8 @@ body.booting .app-shell{opacity:0;pointer-events:none}
 
 .device-error{position:fixed;z-index:9999;left:50%;bottom:max(20px,env(safe-area-inset-bottom));translate:-50% 0;width:min(760px,calc(100vw - 32px));padding:16px 20px;border:1px solid #e9b981;border-radius:10px;background:#351f21;color:#fff4e7;box-shadow:0 16px 50px rgba(0,0,0,.38);font:600 clamp(14px,2vw,18px)/1.5 system-ui,sans-serif;text-align:center}
 .device-error[hidden]{display:none}
+
+html[lang="en"] .window-caption { max-width: 90%; white-space: normal; text-align: center; }
+html[lang="en"] .sleep-q { font-size: 4.8cqw; letter-spacing: 0; text-align: center; }
+html[lang="en"] .glass-compass .glass-to { overflow-wrap: anywhere; }
+html[lang="en"] .glass-copy .glass-to, html[lang="en"] .glass-copy .glass-meta { white-space: normal; }

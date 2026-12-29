@@ -61,9 +61,9 @@
           setSleep?.(data.position * 100);
         }
         const canDepart = !state.busy && !state.sleepDial && ['ready', 'landed'].includes(state.stage);
-        if (data.direction === null && !adcFailed) notify('旋鈕暫時無法讀取，請檢查 ADS1115 接線');
+        if (data.direction === null && !adcFailed) notify('Dial unavailable. Check ADS1115 wiring.');
         setError?.('adc', data.direction === null
-          ? `ADS1115 讀取失敗：${data.adcError || '無法取得旋鈕讀值'}。請檢查 I2C、供電與接線。`
+          ? `ADS1115 read failed: ${data.adcError || 'Unable to read dial'}. Check I2C, power and wiring.`
           : '');
         adcFailed = data.direction === null;
 
@@ -95,7 +95,7 @@
         }
 
         if ((takeoffEdge && landEdge) || (data.takeoffClosed && data.landClosed)) {
-          if (takeoffEdge || landEdge) notify('兩個磁簧同時觸發，請移開後再靠近其中一個');
+          if (takeoffEdge || landEdge) notify('Both magnetic sensors triggered. Move the magnet away and approach one sensor.');
           return;
         }
         const freshTakeoff = takeoffEdge && data.takeoffClosed && !data.landClosed && lastEndpoint !== 'takeoff';
@@ -112,7 +112,7 @@
         }
         // Do not interrupt takeoff or replay an early landing pulse later.
         if (freshLand && state.stage === 'takeoff') {
-          notify('起飛尚未完成，請進入飛行狀態後重新靠近降落磁簧');
+          notify('Wait until takeoff completes, then trigger the landing sensor again.');
           return;
         }
         if (freshLand && state.stage === 'cruise' && !state.busy) {
@@ -184,23 +184,23 @@
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
-        if (!validSample(data)) throw new Error('請啟動新版 device_bridge.py');
+        if (!validSample(data)) throw new Error('Start the updated device_bridge.py.');
         if (typeof data.passengerId === 'string' && /^PAX-[A-Z0-9]{8,32}$/.test(data.passengerId)) {
           adapter.setPassenger?.(data.passengerId, data.passengerName);
         } else if (kioskDetected && data.passengerId === null) {
           root.location.replace('http://127.0.0.1:8766/device');
           return;
         }
-        if (!connected) adapter.notify('裝置控制已連線，移開磁鐵後再靠近即可觸發');
+        if (!connected) adapter.notify('Device controls connected. Move the magnet away before triggering a sensor.');
         controller.accept(data);
         connected = true;
         setError('bridge', '');
       } catch (error) {
         controller.reset();
         const detail = bridgeExitCode === null || bridgeExitCode === undefined
-          ? error.message || '瀏覽器無法存取本機程式'
-          : `橋接程式已結束，代碼 ${bridgeExitCode}`;
-        setError('bridge', `裝置感測器未連線：${detail}。請用 kiosk.sh 開全螢幕。`);
+          ? error.message || 'Browser cannot reach the local bridge.'
+          : `Bridge exited with code ${bridgeExitCode}`;
+        setError('bridge', `Sensors disconnected: ${detail}. Launch fullscreen using kiosk.sh.`);
         setError('adc', '');
         connected = false;
       } finally {

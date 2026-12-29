@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sleep Airline · 宣傳登機證</title>
+  <title>Sleep Airline · Promotional boarding pass</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Source+Sans+3:wght@300;400;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -465,7 +465,7 @@
             <div class="org">Future Things Lab · Taiwan Tech</div>
           </div>
           <p class="tagline-copy">
-            以航班敘事，重構<strong>無知覺的睡眠時程</strong>
+            Reimagining<strong>the unperceived hours of sleep through flight</strong>
             <span class="en">Reframing Sleep Duration as Flight Narratives</span>
           </p>
         </div>
@@ -493,10 +493,10 @@
     </article>
 
     <div class="actions">
-      <button type="button" class="btn btn-gold" id="btn-download">下載 PNG</button>
-      <a class="btn btn-ghost" id="btn-open" href="https://sleep-airline-s2.vercel.app" target="_blank" rel="noopener">開啟網站</a>
+      <button type="button" class="btn btn-gold" id="btn-download">Download PNG</button>
+      <a class="btn btn-ghost" id="btn-open" href="https://sleep-airline-s2.vercel.app" target="_blank" rel="noopener">Open website</a>
     </div>
-    <p class="hint">試作頁：<code>/promo-boarding-pass.html</code> · QR 連到正式站</p>
+    <p class="hint">Prototype: <code>/promo-boarding-pass.html</code> · QR links to the live site</p>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
@@ -519,7 +519,7 @@
       const pass = document.getElementById('promo-pass');
       const btn = document.getElementById('btn-download');
       btn.disabled = true;
-      btn.textContent = '產生中…';
+      btn.textContent = 'Generating…';
       try {
         await paintQr();
         const canvas = await html2canvas(pass, {
@@ -533,11 +533,11 @@
         a.href = canvas.toDataURL('image/png');
         a.click();
       } catch (err) {
-        alert('下載失敗，請截圖保存。');
+        alert('Download failed. Please save a screenshot.');
         console.warn(err);
       } finally {
         btn.disabled = false;
-        btn.textContent = '下載 PNG';
+        btn.textContent = 'Download PNG';
       }
     }
 

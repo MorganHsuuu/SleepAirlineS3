@@ -4,13 +4,13 @@ const $ = id => document.getElementById(id);
 const api = '/api/extended/personal';
 const taipei = 'Asia/Taipei';
 const taipeiPosition = {lon:121.5654,lat:25.033};
-const formatDay = new Intl.DateTimeFormat('zh-TW',{timeZone:taipei,month:'numeric',day:'numeric'});
+const formatDay = new Intl.DateTimeFormat('en-US',{timeZone:taipei,month:'numeric',day:'numeric'});
 const chat = {turns:[],draft:'',pending:'',retry:null,error:'',historyReady:false,historyLoading:false,historyError:''};
 const stops = [];
 const landingNotes = new Map();
 const globe = window.ExtendedGlobe(openStopWindow,{trail:true,onCountry:openCountryWindow,onDrag:pausePlayback,onStory:openStory,onDraw:drawGlobeOverlays,bluePalette:true});
 const quietBeforeShare = 75_000;
-const regionNames = new Intl.DisplayNames('zh-TW',{type:'region'});
+const regionNames = new Intl.DisplayNames('en-US',{type:'region'});
 const takeoffTime = 320, landingTime = 180;
 
 let current, selectedIndex=-1, aiReady=false, serverClockOffset=0, flightsLoading=false;
@@ -39,14 +39,15 @@ function icon(name) {
 function timeString(at,timezone,includeDay=false) {
   if (!timezone || !Number.isFinite(at)) return '';
   try {
-    return new Intl.DateTimeFormat('zh-TW',{
+    return new Intl.DateTimeFormat('en-US',{
       timeZone:timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',
       ...(includeDay?{month:'numeric',day:'numeric'}:{}),
     }).format(at);
   } catch { return ''; }
 }
 
-const placeName = item => item.place || [item.name,item.country].filter(Boolean).join('・');
+const englishPlace = value => window.SleepEnglishPlace?.(value) || value;
+const placeName = item => window.SleepEnglishPlace?.(item.place || [item.name,item.country].filter(Boolean).join(', ')) || item.place || [item.name,item.country].filter(Boolean).join(', ');
 const mappable = item => Number.isFinite(item?.lat) && Number.isFinite(item.lon);
 
 function paintTrail(index,inFlight) {
@@ -103,8 +104,8 @@ function selectStop(index,focus=false,immediate=false) {
   $('journey-timeline').removeAttribute('data-flight');
   $('trail-place').textContent=placeName(stop);
   $('trail-place').title=placeName(stop);
-  $('trail-time').textContent=arrival+' 降落';
-  $('trail-slider').setAttribute('aria-valuetext',[placeName(stop),arrival+' 降落'].join('，'));
+  $('trail-time').textContent=arrival+' arrival';
+  $('trail-slider').setAttribute('aria-valuetext',[placeName(stop),arrival+' arrival'].join(', '));
   $('trail-photo').hidden=!stop.photo;
   $('trail-feedback').textContent='';
   globe.endFlight();
@@ -119,8 +120,8 @@ function showFlight(index,progress,options) {
     $('journey-timeline').setAttribute('data-flight','');
     $('trail-place').textContent=route.join(' → ');
     $('trail-place').title=[placeName(from),placeName(to)].join(' → ');
-    $('trail-time').textContent='飛行中';
-    $('trail-slider').setAttribute('aria-valuetext',route.join('飛往')+'，飛行中');
+    $('trail-time').textContent='In flight';
+    $('trail-slider').setAttribute('aria-valuetext',route.join(' to ')+'，In flight');
     $('trail-photo').hidden=true;
     $('trail-feedback').textContent='';
   }
@@ -165,7 +166,7 @@ function updatePlayButton() {
   const playing=Boolean(playback?.frame);
   button.toggleAttribute('data-playing',playing);
   button.querySelector('use').setAttribute('href',playing?'#i-pause':'#i-play');
-  button.querySelector('span').textContent=playing?'暫停':playback?'繼續播放':'播放全程';
+  button.querySelector('span').textContent=playing?'Pause':playback?'Resume':'Play journey';
 }
 
 function pausePlayback() {
@@ -230,7 +231,7 @@ function togglePlayback() {
 function setMapStops(items) {
   const old=stops[selectedIndex]?.id;
   const followLatest=selectedIndex===stops.length-1;
-  const mapped=items.filter(mappable).sort((a,b)=>a.arrived-b.arrived);
+  const mapped=items.filter(mappable).map(item=>({...item,name:englishPlace(item.name),country:englishPlace(item.country)})).sort((a,b)=>a.arrived-b.arrived);
   const changed=mapped.length!==stops.length || mapped.some((item,i)=>{
     const before=stops[i];
     return item.id!==before?.id || item.arrived!==before.arrived || item.lat!==before.lat || item.lon!==before.lon;
@@ -250,7 +251,7 @@ function setMapStops(items) {
     globe.endFlight();
     globe.set([]);
     $('journey-timeline').removeAttribute('data-flight');
-    $('trail-place').textContent='目前沒有航跡';
+    $('trail-place').textContent='No flights yet';
     $('trail-time').textContent='';
     $('trail-photo').hidden=true;
     $('trail-start').textContent=$('trail-end').textContent='';
@@ -285,7 +286,7 @@ function openCountryWindow(feature,clicked) {
   pausePlayback();
   const props=feature.properties||{};
   const region=[props.ISO_A2_EH,props.ISO_A2].find(code=>/^[A-Z]{2}$/.test(code||''));
-  const name=(region && regionNames.of(region)) || props.NAME_ZH || props.NAME || '這一站';
+  const name=(region && regionNames.of(region)) || props.NAME || props.NAME_ZH || 'This stop';
   const candidates=stops.slice(0,selectedIndex+1)
     .filter(stop=>stop.photo && d3.geoContains(feature,[stop.lon,stop.lat]))
     .map(stop=>({stop,distance:d3.geoDistance(clicked,[stop.lon,stop.lat])}))
@@ -353,8 +354,8 @@ function showWindow(title,candidates,anchor) {
   panel.removeAttribute('data-positioned');
   windowStop=candidates[0];
   trigger.disabled=true;
-  trigger.setAttribute('aria-label',title+' 的舷窗');
-  status.textContent=candidates.length?'讀取中…':'沒有照片';
+  trigger.setAttribute('aria-label',title+' window');
+  status.textContent=candidates.length?'Loading…':'No photo';
   view.replaceChildren();
   panel.hidden=false;
   globe.repaint();
@@ -363,9 +364,9 @@ function showWindow(title,candidates,anchor) {
     if (request!==windowRequest || panel.hidden) return;
     const stop=candidates[index];
     if (!stop) {
-      status.textContent='沒有照片';
+      status.textContent='No photo';
       trigger.disabled=!windowStop;
-      trigger.setAttribute('aria-label',title+' 的降落紀錄');
+      trigger.setAttribute('aria-label',title+' arrival record');
       return;
     }
     const photo=el('img');
@@ -375,7 +376,7 @@ function showWindow(title,candidates,anchor) {
       if (request!==windowRequest || panel.hidden) return;
       windowStop=stop;
       trigger.disabled=false;
-      trigger.setAttribute('aria-label','放大'+placeName(stop)+'的舷窗');
+      trigger.setAttribute('aria-label','Zoom in'+placeName(stop)+' window');
       status.textContent='';
       view.replaceChildren(photo);
     };
@@ -389,7 +390,7 @@ function showPhoto(url,stop) {
   const image=$('lightbox-image'), caption=$('lightbox-landing');
   expandedStop=stop;
   image.hidden=!url;
-  image.alt=stop?placeName(stop)+' 的降落景色':'分身分享的旅行照片';
+  image.alt=stop?placeName(stop)+' arrival view':'Photo shared by your parallel self';
   image.onerror=()=>{
     if (stop) image.hidden=true;
     else $('lightbox').close();
@@ -399,7 +400,7 @@ function showPhoto(url,stop) {
   caption.hidden=!stop;
   if (stop) {
     $('country-window-title').textContent=placeName(stop);
-    $('country-window-date').textContent=(timeString(stop.arrived,stop.timezone,true)||formatDay.format(stop.arrived))+' 降落';
+    $('country-window-date').textContent=(timeString(stop.arrived,stop.timezone,true)||formatDay.format(stop.arrived))+' arrival';
   }
   if (!$('lightbox').open) $('lightbox').showModal();
 }
@@ -407,15 +408,15 @@ function showPhoto(url,stop) {
 function photoCard(url) {
   const wrap=el('div'),button=el('button','photo-card'),photo=el('img');
   button.type='button';
-  button.setAttribute('aria-label','放大旅行照片');
-  photo.alt='旅行訊息的照片';
+  button.setAttribute('aria-label','Enlarge travel photo');
+  photo.alt='Photo from the journey';
   photo.loading='lazy';
   photo.decoding='async';
-  photo.addEventListener('error',()=>wrap.replaceChildren(el('p','photo-label','暫時無法讀取照片。')),{once:true});
+  photo.addEventListener('error',()=>wrap.replaceChildren(el('p','photo-label','Photo unavailable.')),{once:true});
   photo.src=url;
   button.append(photo,icon('expand'));
   button.onclick=()=>showPhoto(url);
-  wrap.append(button,el('span','photo-label','AI 生成照片'));
+  wrap.append(button,el('span','photo-label','AI-generated photo'));
   return wrap;
 }
 
@@ -426,20 +427,20 @@ function updateReplayClock() {
   const shown=timeString(now,current?.timezone,true);
   clock.hidden=!shown;
   if (shown) {
-    clock.textContent='當地現在 '+shown;
+    clock.textContent='Local time '+shown;
     clock.dateTime=new Date(now).toISOString();
   }
   const arrived=current?.arrived;
   stay.hidden=!Number.isFinite(arrived)||arrived>now;
   if (!stay.hidden) {
     const hours=Math.floor((now-arrived)/3_600_000), days=Math.floor(hours/24);
-    const span=hours?[days?days+' 天':'',hours%24?hours%24+' 小時':''].filter(Boolean).join(' '):'不到 1 小時';
-    stay.textContent='已停留 '+span;
+    const span=hours?[days?days+(days===1?' day':' days'):'',hours%24?hours%24+(hours%24===1?' hour':' hours'):''].filter(Boolean).join(' '):'Less than an hour';
+    stay.textContent='Stayed '+span;
   }
 }
 
 function renderChat(forceScroll=false) {
-  $('chat-place').textContent=current?placeName(current):'等待下一次降落';
+  $('chat-place').textContent=current?placeName(current):'Waiting for your next arrival';
   updateReplayClock();
   const disabled=!aiReady || !chat.historyReady || !current || !mappable(current) || Boolean(chat.pending);
   for (const id of ['replay-ask','replay-photo','replay-send','replay-message']) $(id).disabled=disabled;
@@ -449,23 +450,23 @@ function renderChat(forceScroll=false) {
   $('older-chat').disabled=chat.historyLoading;
   $('replay-share').disabled=!aiReady || !chat.historyReady || !current?.timezone || !mappable(current);
   $('replay-share').setAttribute('aria-pressed',String(shareEnabled));
-  $('replay-share').title=shareEnabled?'暫停主動分享':'開啟主動分享';
+  $('replay-share').title=shareEnabled?'Pause automatic updates':'Enable automatic updates';
   if ($('replay-message').value!==chat.draft) $('replay-message').value=chat.draft;
   $('replay-reload-history').hidden=!chat.historyError;
-  $('replay-chat-feedback').textContent=chat.historyError || (chat.historyLoading?'正在讀取對話…':'') ||
-    chat.error || (chat.pending?'正在回覆…':'') || (researcher?'研發者查閱模式':chat.historyReady && !aiReady?'暫時無法使用 AI。':'');
+  $('replay-chat-feedback').textContent=chat.historyError || (chat.historyLoading?'Loading messages…':'') ||
+    chat.error || (chat.pending?'Replying…':'') || (researcher?'Researcher view':chat.historyReady && !aiReady?'AI is temporarily unavailable.':'');
   const scroll=$('chat-scroll'),messages=$('replay-messages');
   const wasAtEnd=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<80;
   const turns=[...chat.turns,...landingNotes.values()].sort((a,b)=>a.created-b.created);
   if (chat.pending) turns.push({role:'user',text:chat.pending,created:lastSent+serverClockOffset});
   const rows=[];
-  if (!turns.length && chat.historyReady) rows.push(el('p','empty','還沒有對話。想知道另一個你在做什麼，可以打聲招呼。'));
+  if (!turns.length && chat.historyReady) rows.push(el('p','empty','No messages yet. Say hello to your parallel self.'));
   let previousStop;
   for (const turn of turns) {
     const place=turn.flight||turn.place;
     if (turn.place && place!==previousStop) {
       const date=Number.isFinite(turn.created)?formatDay.format(turn.created):'';
-      rows.push(el('div','chat-marker',[date,turn.place].filter(Boolean).join(' · ')));
+      rows.push(el('div','chat-marker',[date,englishPlace(turn.place)].filter(Boolean).join(' · ')));
       previousStop=place;
     }
     const isNote=turn.role==='note', mine=turn.role!=='assistant';
@@ -477,25 +478,25 @@ function renderChat(forceScroll=false) {
     avatar.append(icon(isNote?'note':mine?'user':'spark'));
     avatar.setAttribute('aria-hidden','true');
     const pack=el('div','pack'),bubble=el('div','bubble');
-    if (turn.locationMismatch) bubble.append(el('span','note-label','這則 AI 訊息的地點與降落紀錄不符'));
+    if (turn.locationMismatch) bubble.append(el('span','note-label','This AI message’s location differs from the arrival record.'));
     bubble.append(el('p','',turn.text));
     if (turn.picture) bubble.append(photoCard(turn.picture));
-    if (turn.pictureLoading) bubble.append(el('span','photo-label','照片生成中…'));
+    if (turn.pictureLoading) bubble.append(el('span','photo-label','Generating photo…'));
     if (turn.pictureError) {
       bubble.append(el('span','photo-label',turn.pictureError));
       if (turn.canGeneratePicture && turn.flight===current?.stationId) {
-        const retry=el('button','glass pill quick photo-retry','重試照片');
+        const retry=el('button','glass pill quick photo-retry','Retry photo');
         retry.type='button';
         retry.onclick=()=>void loadReplayPicture(turn);
         bubble.append(retry);
       }
     }
-    pack.append(el('div','metadata',isNote?'降落筆記 · '+turn.place:mine?'你':turn.proactive?'AI 分身 · 主動分享':'AI 分身'),bubble);
+    pack.append(el('div','metadata',isNote?'Arrival note · '+englishPlace(turn.place):mine?'You':turn.proactive?'Parallel self · Update':'Parallel self'),bubble);
     const timestamp=timeString(turn.created,taipei,true);
     if (timestamp) {
       const time=el('time','message-time',timestamp);
       time.dateTime=new Date(turn.created).toISOString();
-      time.title='台北時間';
+      time.title='Taipei time';
       pack.append(time);
     }
     row.append(avatar,pack);
@@ -512,7 +513,7 @@ async function request(path, body) {
   });
   const result=await response.json().catch(()=>({}));
   if (result.sessionChanged || (response.status===401 && authenticated)) location.reload();
-  if (!response.ok) throw new Error(result.error||'暫時無法連接旅程。');
+  if (!response.ok) throw new Error(result.error||'Unable to connect to your journey.');
   return result;
 }
 
@@ -529,7 +530,7 @@ function mergeMessages(messages, station, place) {
     });
     if (message.photo) turn.pictureError='';
     else if (message.pictureRequested && !turn.pictureLoading && !turn.pictureError) {
-      turn.pictureError=message.sceneAvailable?'照片尚未生成。':'這次沒有可生成的畫面。';
+      turn.pictureError=message.sceneAvailable?'Photo not generated yet.':'There is no scene to photograph this time.';
     }
     existing.set(turn.id,turn);
   }
@@ -580,7 +581,7 @@ async function sendReplayMessage(raw) {
     picture=await requestReplayTurn({message,key,pictureRequested:/(?:照片|相片|拍一張|拍張|生圖|圖片|photo|picture)/iu.test(message)});
     chat.retry=null;
   } catch (error) {
-    chat.error=error instanceof TypeError?'無法連接對話，請再試一次。':error.message;
+    chat.error=error instanceof TypeError?'Unable to connect to chat. Please try again.':error.message;
     chat.draft=message;
   } finally { chat.pending='';renderChat(true); }
   if (picture) void loadReplayPicture(picture);
@@ -645,12 +646,12 @@ async function loadFlights() {
     const changed=current?.stationId!==data.items[0]?.stationId;
     aiReady=data.ai;
     setMapStops(data.items);
-    current=data.items[0];
+    current=data.items[0] ? {...data.items[0],name:englishPlace(data.items[0].name),country:englishPlace(data.items[0].country)} : undefined;
     serverClockOffset=data.serverTime-Date.now();
     const parallel=$('focus-parallel');
     parallel.disabled=!mappable(current);
-    $('parallel-position').textContent=parallel.disabled?'平行的你':'平行的你 · '+current.name;
-    parallel.setAttribute('aria-label',parallel.disabled?'查看平行的你的位置':'查看平行的你的位置，'+placeName(current));
+    $('parallel-position').textContent=parallel.disabled?'Parallel you':'Parallel you · '+current.name;
+    parallel.setAttribute('aria-label',parallel.disabled?'View your parallel self':'View your parallel self, '+placeName(current));
     if (first && !parallel.disabled) {
       const [lon,lat]=d3.geoInterpolate([taipeiPosition.lon,taipeiPosition.lat],[current.lon,current.lat])(.5);
       globe.focus({lon,lat});
@@ -672,14 +673,14 @@ async function openNote(item,readOnly=researcher) {
   submit.hidden=readOnly;
   submit.disabled=true;
   $('note-help').hidden=readOnly;
-  $('note-label').textContent=readOnly?'這一站的筆記':'想記下什麼？';
+  $('note-label').textContent=readOnly?'Note from this stop':'What would you like to remember?';
   $('note-destination').textContent=placeName(item);
   $('note').showModal();
   try {
     const {note}=await request('/journey?ref='+encodeURIComponent(item.reference));
     if (version!==noteRequest || !$('note').open) return;
     textarea.value=note;
-    textarea.placeholder=readOnly?'這一站沒有降落筆記。':'今天降落後，有什麼想記住？';
+    textarea.placeholder=readOnly?'No arrival note for this stop.':'What would you like to remember from today?';
     textarea.readOnly=readOnly;
     submit.disabled=readOnly;
     form.onsubmit=async event=>{
@@ -694,7 +695,7 @@ async function openNote(item,readOnly=researcher) {
       $('note').close();
       if (aiReady && current?.stationId===item.stationId && textarea.value.trim()) {
         try { await requestReplayTurn({action:'note'});renderChat(true); }
-        catch (error) { chat.error='筆記已儲存。'+error.message;renderChat(); }
+        catch (error) { chat.error='Note saved. '+error.message;renderChat(); }
       }
     };
   } catch (error) { if (version===noteRequest) feedback.textContent=error.message; }
@@ -702,14 +703,14 @@ async function openNote(item,readOnly=researcher) {
 
 async function connect() {
   authenticated=true;
-  $('account').lastElementChild.textContent='登出';
+  $('account').lastElementChild.textContent='Sign out';
   await loadFlights();
   await loadHistory();
 }
 
 async function loadResearcherPassengers() {
   const select=$('researcher-passenger'), feedback=$('researcher-feedback');
-  const placeholder=el('option','','載入乘客名單…');
+  const placeholder=el('option','','Loading passengers…');
   placeholder.value='';
   select.disabled=true;
   select.replaceChildren(placeholder);
@@ -717,7 +718,7 @@ async function loadResearcherPassengers() {
   feedback.textContent='';
   try {
     const {passengers}=await request('/researcher/passengers');
-    placeholder.textContent=passengers.length?'選擇姓名…':'目前沒有乘客';
+    placeholder.textContent=passengers.length?'Choose a name…':'No passengers yet';
     const nameCounts=new Map();
     for (const {name} of passengers) nameCounts.set(name,(nameCounts.get(name)||0)+1);
     for (const {id,name} of passengers) {
@@ -730,7 +731,7 @@ async function loadResearcherPassengers() {
     if ($('researcher').open && passengers.length && document.activeElement===$('researcher').querySelector('.close')) select.focus();
   } catch (error) {
     feedback.textContent=error.message;
-    placeholder.textContent='名單載入失敗';
+    placeholder.textContent='Could not load passenger list';
     $('researcher-retry').hidden=false;
   }
 }
@@ -758,7 +759,7 @@ $('researcher-login').onsubmit=async event=>{
     $('researcher-login').hidden=true;
     $('researcher-select').hidden=false;
     $('researcher-switch').hidden=false;
-    $('account').lastElementChild.textContent='登出';
+    $('account').lastElementChild.textContent='Sign out';
     await loadResearcherPassengers();
   } catch (error) { feedback.textContent=error.message; }
   finally { submit.disabled=false; }
@@ -767,7 +768,7 @@ $('researcher-passenger').onchange=async event=>{
   const select=event.currentTarget, feedback=$('researcher-feedback');
   if (!select.value) return;
   select.disabled=true;
-  feedback.textContent='正在載入旅程…';
+  feedback.textContent='Loading journey…';
   try {
     await request('/researcher/select',{passenger:select.value});
     location.reload();
@@ -854,13 +855,13 @@ $('theme').onclick=()=>{
   document.body.dataset.theme=night?'night':'day';
   document.querySelector('meta[name=theme-color]').content=night?'#0b1821':'#eef4f5';
   $('theme').replaceChildren(icon(night?'sun':'moon'));
-  $('theme').setAttribute('aria-label',night?'切換日航配色':'切換夜航配色');
+  $('theme').setAttribute('aria-label',night?'Switch to day mode':'Switch to night mode');
   globe.repaint();
 };
 $('replay-message').oninput=event=>{chat.draft=event.target.value;};
 $('replay-composer').onsubmit=event=>{event.preventDefault();void sendReplayMessage($('replay-message').value);};
-$('replay-ask').onclick=()=>void sendReplayMessage('你現在在做什麼？');
-$('replay-photo').onclick=()=>void sendReplayMessage('傳張照片給我看看。');
+$('replay-ask').onclick=()=>void sendReplayMessage('What are you doing right now?');
+$('replay-photo').onclick=()=>void sendReplayMessage('Send me a photo of what you see.');
 $('replay-reload-history').onclick=()=>{void loadFlights();void loadHistory();};
 $('replay-share').onclick=()=>{shareEnabled=!shareEnabled;renderChat();scheduleShare();};
 document.addEventListener('visibilitychange',()=>{
@@ -877,15 +878,15 @@ void request('/status').then(result=>{
   $('researcher-switch').hidden=!researcher;
   if (result.authenticated) return connect();
   if (researcher) {
-    $('account').lastElementChild.textContent='登出';
-    $('trail-place').textContent='選擇乘客查看旅程';
+    $('account').lastElementChild.textContent='Sign out';
+    $('trail-place').textContent='Select a passenger to view their journey';
     openResearcher();
     return;
   }
-  $('trail-place').textContent='連接旅程後顯示航跡';
-  $('chat-place').textContent='連接旅程後開始對話';
+  $('trail-place').textContent='Connect your journey to view your trail';
+  $('chat-place').textContent='Connect your journey to start chatting';
   if (result.available && !$('login').open) $('login').showModal();
-  else if (!result.available) $('trail-feedback').textContent='目前無法連接旅程。';
+  else if (!result.available) $('trail-feedback').textContent='Journey unavailable right now.';
 }).catch(error=>{ $('trail-feedback').textContent=error.message; });
 setInterval(updateReplayClock,15_000);
 setInterval(()=>{if(!document.hidden) void loadFlights();},120_000);

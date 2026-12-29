@@ -3,7 +3,7 @@ import { openAiApiKey } from '../ai/openai-env';
 import type { Message, Station } from './model';
 import { generateMoment } from './prompts';
 
-const opening = '雨停了。我在佛塔旁的小店喝奶茶，店門一開，整條巷子都聞得到濕磚頭的味道。';
+const opening = 'The rain stopped. I’m having milk tea near the stupa; the whole alley smells of wet bricks.';
 const minute = 60_000;
 let windowEnds = 0;
 let requests = 0;
@@ -35,23 +35,23 @@ const textPart = (value: unknown, limit: number) =>
   typeof value==='string' ? Array.from(value.trim().slice(0,limit*2)).slice(0,limit).join('') : '';
 
 export async function demoChat(req: Request, res: Response) {
-  if(!sameOrigin(req)) return res.status(403).json({error:'請在 Extended 頁面使用示範聊天。'});
+  if(!sameOrigin(req)) return res.status(403).json({error:'Use the demo chat on the Extended page.'});
   const { action, text, note, history }=req.body || {};
   const isNote=action==='note';
   const content=textPart(isNote?note:text,isNote?850:400);
-  if((action!=='chat'&&!isNote)||!content) return res.status(400).json({error:'請先寫下訊息。'});
-  if(!openAiApiKey()) return res.status(503).json({error:'目前無法連接 AI，請稍後再試。'});
+  if((action!=='chat'&&!isNote)||!content) return res.status(400).json({error:'Write a message first.'});
+  if(!openAiApiKey()) return res.status(503).json({error:'AI is unavailable. Please try again later.'});
   if(!allowRequest(req)) {
     res.set('Retry-After',String(Math.max(1,Math.ceil((windowEnds-Date.now())/1000))));
-    return res.status(429).json({error:'訊息送得有點快，稍等一下再試。'});
+    return res.status(429).json({error:'Wait a moment before sending another message.'});
   }
   const now=Date.now();
   const station: Station={
-    id:'kathmandu-demo',owner:'demo',member:'平行的自己',name:'加德滿都',country:'尼泊爾',
+    id:'kathmandu-demo',owner:'demo',member:'Parallel self',name:'Kathmandu',country:'Nepal',
     timezone:'Asia/Kathmandu',lat:27.7172,lon:85.324,origin:[121.5654,25.033],arrived:now-45*minute,
   };
   const message=(kind: Message['kind'], text: string, index: number):Message=>({
-    id:String(index),kind,text,owner:'demo',member:kind==='ai'?'平行的自己':'旅人',
+    id:String(index),kind,text,owner:'demo',member:kind==='ai'?'Parallel self':'Traveler',
     channel:'demo',station:station.id,created:now,
   });
   const prior=Array.isArray(history) ? history.slice(-8).flatMap((item,index)=>{
@@ -60,14 +60,15 @@ export async function demoChat(req: Request, res: Response) {
   }) : [];
   try {
     const result=await generateMoment({
+      locale:'en',
       station,kind:action,channel:'demo',
       history:[message('ai',opening,0),...prior],
-      source:message('human',isNote?'我寫好這次的降落筆記了。':content,prior.length+1),
+      source:message('human',isNote?'I just wrote my arrival note.':content,prior.length+1),
       currentLandingNote:isNote ? content : textPart(note,850)||undefined,
     });
     return res.json({text:result.text});
   } catch(err) {
     console.warn('[extended/demo] reply unavailable', (err as {status?:number}).status || 'local');
-    return res.status(503).json({error:'這次沒有收到 AI 回覆，請再試一次。'});
+    return res.status(503).json({error:'No AI reply received. Please retry.'});
   }
 }

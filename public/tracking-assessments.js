@@ -1,91 +1,91 @@
 (function () {
   // Paired by questionnaire ID and submission date in the supplied response sheet.
-  const source = '11/11 前測・12/2–12/4 後測';
+  const source = 'Pre 11/11 · Post 12/2–12/4';
   const measures = [
     {
-      name: '貝克憂鬱量表第二版（BDI-II）', title: '最近兩週的憂鬱症狀', source, min: 0, max: 63,
-      description: '分數越高，代表自陳的憂鬱症狀越多或程度越高。',
-      meaning: ['症狀分數下降', '症狀分數上升'],
-      scoring: '21 題，每題 0–3 分加總。',
+      name: 'Beck Depression Inventory-II (BDI-II)', title: 'Depressive symptoms', source, min: 0, max: 63,
+      description: 'Higher scores indicate more severe self-reported symptoms over the past two weeks.',
+      meaning: ['symptom scores decreased', 'symptom scores increased'],
+      scoring: '21 items, each scored 0–3.',
       rows: [['001', 11, 13], ['002', 1, 2], ['003', 20, 10], ['004', 12, 14], ['005', 18, 11]],
     },
     {
-      name: '短式權能量表', title: '對自身能力與行動的感受', source, min: 9, max: 45,
-      description: '分數越高，代表越認同自己有能力和影響生活、採取行動。',
-      meaning: ['權能分數下降', '權能分數上升'],
-      scoring: '9 題，每題 1–5 分，第 2、8 題反向計分。',
+      name: 'Short Empowerment Scale', title: 'Perceived agency and empowerment', source, min: 9, max: 45,
+      description: 'Higher scores indicate stronger perceived ability to influence life and take action.',
+      meaning: ['empowerment scores decreased', 'empowerment scores increased'],
+      scoring: '9 items, scored 1–5; items 2 and 8 are reverse-scored.',
       rows: [['001', 30, 29], ['002', 36, 35], ['003', 27, 28], ['004', 33, 33], ['005', 34, 32]],
     },
   ];
   // These P labels are for the assessment cohort.
   const participantProfiles = {
     '001': {
-      label: 'P1', background: '設計碩一・女',
-      schedule: '約 02:00 入睡，10:00–11:00 起床',
+      label: 'P1', background: 'Design, master’s year 1 · Woman',
+      schedule: 'Sleeps around 02:00, wakes 10:00–11:00',
       details: [
-        ['睡前', '課業量大，工作做到一半有時難以收尾。刷牙洗臉時開始聽 AI 短故事，躺下後繼續聽到睡著。'],
-        ['起床', '上課日大致能維持作息。前一天做得比較多時，會允許自己多睡一會兒。'],
-        ['重視的事', '比起睡多久，更在意睡得好不好。厚被、娃娃和用來墊手腳的枕頭能讓身體更舒服。'],
+        ['Before bed', 'A heavy course load makes it difficult to stop working. Starts listening to AI short stories while getting ready for bed, then listens until falling asleep.'],
+        ['Waking up', 'Keeps a basic routine on class days; allows extra sleep after a particularly productive day.'],
+        ['Priorities', 'Values sleep quality over duration. A thick duvet, plush toy and pillows supporting the limbs provide comfort.'],
       ],
     },
     '002': {
-      label: 'P2', background: '設計系大四・女',
-      schedule: '23:30–01:00 上床，08:30–09:30 起床',
+      label: 'P2', background: 'Design, undergraduate year 4 · Woman',
+      schedule: 'Bed 23:30–01:00, up 08:30–09:30',
       details: [
-        ['睡前', '常在房間滑手機，偶爾因通話而晚睡。白天行程太滿時，會想晚點睡，留一點自己的時間。'],
-        ['壓力與睡眠', '壓力中等時較難入睡。事情太多時反而會先睡，把待辦留到隔天。會把隔天的待辦和時間表寫下來，減少睡前反覆想。'],
-        ['起床', '平常多半自然醒，鬧鐘用來設定最晚起床時間。偶爾記下起床時間，回看自己前晚是否太晚睡。'],
+        ['Before bed', 'Often scrolls on the phone and sometimes stays up talking. After busy days, delays bedtime to make time for herself.'],
+        ['Stress and sleep', 'Moderate stress delays sleep. When overwhelmed, chooses sleep and leaves work until tomorrow. Writes down the next day’s tasks and schedule to reduce rumination.'],
+        ['Waking up', 'Usually wakes naturally; an alarm sets the latest wake-up time. Sometimes records waking time to review bedtime habits.'],
       ],
     },
     '003': {
-      label: 'P3', background: '電機系・女',
-      schedule: '約 00:30 入睡，近期約 07:00 醒，假日接近 10:00 起床',
+      label: 'P3', background: 'Electrical engineering · Woman',
+      schedule: 'Sleeps around 00:30, recently wakes around 07:00; weekends about 10:00',
       details: [
-        ['睡前', '作息大致固定，盡量在 01:00 前睡，以 07:00 起床回推，希望有約六小時睡眠。'],
-        ['起床', '甄試或學校事務帶來壓力時較容易早醒。有課時鬧鐘最多多響一次，沒課時可能延後四、五次。'],
-        ['重視的事', '曾用手錶記錄睡眠，現在較少看紀錄，主要依起床時的身體感受判斷睡得好不好。'],
+        ['Before bed', 'Keeps a fairly regular schedule, aiming to sleep before 01:00 for about six hours before a 07:00 wake-up.'],
+        ['Waking up', 'Admissions or school-related stress can lead to early waking. Snoozes once at most on class days, up to four or five times on free days.'],
+        ['Priorities', 'Previously tracked sleep with a watch; now relies primarily on how she feels when waking.'],
       ],
     },
     '004': {
-      label: 'P4', background: '設計碩二・男',
-      schedule: '約 01:00 入睡，平日 08:30、假日 09:00 起床',
+      label: 'P4', background: 'Design, master’s year 2 · Man',
+      schedule: 'Sleeps around 01:00; weekdays up 08:30, weekends 09:00',
       details: [
-        ['睡前', '常側躺滑 Instagram。睡前用手邊的暖色燈，睡覺時喜歡全黑。'],
-        ['起床', '聽得到第一個鬧鐘，五分鐘後的第二個鬧鐘響便會起床。備考會打亂作息，但自述仍能順利入睡。'],
-        ['重視的事', '把睡覺當成休息與抒壓，沒記錄過睡眠。若行程允許，希望睡滿八小時。'],
+        ['Before bed', 'Scrolls Instagram while lying on his side. Uses a warm bedside light, then prefers complete darkness for sleep.'],
+        ['Waking up', 'Hears the first alarm and gets up at the second one five minutes later. Exam preparation disrupts his routine, but he reports falling asleep easily.'],
+        ['Priorities', 'Sees sleep as rest and stress relief. Has not tracked sleep and hopes for eight hours when his schedule allows.'],
       ],
     },
     '005': {
-      label: 'P5', background: '電機系大四・男',
-      schedule: '忙時約 03:00 入睡，有早課 06:00 多起床，沒課約 09:00 離床',
+      label: 'P5', background: 'Electrical engineering, undergraduate year 4 · Man',
+      schedule: 'Busy days: sleeps around 03:00, up after 06:00 for early classes or about 09:00 without classes',
       details: [
-        ['睡前', '甄試、專題與考試集中時，常做報告到凌晨兩點多，上床後用手機看影片等睡意。床邊透光，夏天開冷氣較好入睡。'],
-        ['起床', '設多個鬧鐘，也設手機捷徑定時調大音量並播音樂。理想是午夜過後上床，假日約 08:00 自然醒來吃早餐。'],
-        ['重視的事', '較在意隔天有沒有精神。曾用 Apple Watch 對照夜醒、深睡與隔天精神，現在主要憑自身感受判斷。'],
+        ['Before bed', 'During admissions, project and exam periods, works past 02:00 and watches videos in bed until sleepy. Light enters near the bed; air conditioning helps in summer.'],
+        ['Waking up', 'Sets several alarms and a phone shortcut that raises the volume and plays music. Ideally goes to bed shortly after midnight and wakes naturally around 08:00 on weekends.'],
+        ['Priorities', 'Values next-day alertness. Previously used Apple Watch to compare awakenings, deep sleep and daytime energy; now mostly relies on personal experience.'],
       ],
     },
   };
   const unconfirmed = {
-    name: '原圖分數（量表名稱待確認）', source: '先前提供的截圖',
+    name: 'Earlier scores (scale unconfirmed)', source: 'Earlier screenshot',
     rows: [['P1', 11, 10], ['P2', 13, 4], ['P3', 13, 8], ['P4', 6, 3], ['P5', 10, 5]],
   };
 
   const responseStyles = [
-    ['反芻反應', 23, 21.2, '反覆思考負面感受與原因的頻率'],
-    ['分心反應', 26.6, 25.4, '透過其他活動轉移注意力的頻率'],
+    ['Rumination', 23, 21.2, 'Frequency of repeatedly thinking about negative feelings and their causes'],
+    ['Distraction', 26.6, 25.4, 'Frequency of shifting attention through other activities'],
   ];
 
   const sleepChanges = [
-    ['比平常睡得少一些', 4, 2],
-    ['比平常睡得多一些', 1, 3],
-    ['與平常相同', 0, 0],
+    ['Less than usual', 4, 2],
+    ['More than usual', 1, 3],
+    ['Same as usual', 0, 0],
   ];
 
   const themes = [
-    ['旅程期待與起床動機', '3 / 5', '明確提到期待目的地或窗外景色。一些人也提到方向選擇帶來探索感。'],
-    ['睡前與起床的轉換', '5 / 5', '回覆中出現睡前放鬆、留意當下感受、醒來先看降落地點、聽廣播等不同經驗。'],
-    ['新鮮感與文化探索', '1 / 5', '有回覆提到新鮮感隨重複內容減弱，期待更具當地特色、時差與生活差異的資訊。'],
-    ['操作與紀錄問題', '5 / 5', '回覆提及 Wi-Fi、音量或聲音、旋鈕與按鍵操作、日期與航班歸類錯誤。'],
+    ['Anticipation and motivation to wake', '3 / 5', 'Explicitly anticipated destinations or window views. Some also described exploration through choosing a heading.'],
+    ['Bedtime and waking transitions', '5 / 5', 'Responses described winding down, noticing present feelings, checking arrival destinations and listening to announcements.'],
+    ['Novelty and cultural exploration', '1 / 5', 'One response described fading novelty and wanted more local culture, time-zone and everyday-life details.'],
+    ['Interaction and recording issues', '5 / 5', 'Responses mentioned Wi-Fi, sound or volume, dial or button interaction, and incorrect date or flight categorization.'],
   ];
 
   const signed = (value) => value > 0 ? `+${value}` : String(value).replace('-', '−');
@@ -93,13 +93,13 @@
   const rounded = (value) => Number(value.toFixed(1));
 
   function changeText(value) {
-    if (value === 0) return '持平 0 分';
-    return `${value < 0 ? '↓ 減少' : '↑ 增加'} ${Math.abs(value)} 分`;
+    if (value === 0) return 'No change';
+    return `${value < 0 ? '↓ Down' : '↑ Up'} ${Math.abs(value)} ${Math.abs(value) === 1 ? 'pt' : 'pts'}`;
   }
 
   function renderMeasure({ name, title, description, rows, min, max, meaning, scoring }) {
     const bar = (value, phase) => `<div class="assessment-score-bar">
-      <span class="assessment-phase">${phase === 'before' ? '前' : '後'}</span>
+      <span class="assessment-phase">${phase === 'before' ? 'Pre' : 'Post'}</span>
       <div class="assessment-bar-track" aria-hidden="true"><i class="${phase}" style="width:${(value - min) / (max - min) * 100}%"></i></div>
       <strong>${value}</strong>
     </div>`;
@@ -120,34 +120,34 @@
     return `<article class="assessment-card assessment-measure">
       <div class="assessment-measure-title">
         <div><h2>${title}</h2><p>${name}</p></div>
-        <span class="assessment-range">${min}–${max} 分</span>
+        <span class="assessment-range">${min}–${max} pts</span>
       </div>
       <p class="assessment-description">${description}</p>
       <div class="assessment-group-result">
-        <div class="assessment-average"><small>前測平均</small><strong>${beforeMean}</strong></div>
+        <div class="assessment-average"><small>Pre-test mean</small><strong>${beforeMean}</strong></div>
         <span class="assessment-average-arrow" aria-hidden="true">→</span>
-        <div class="assessment-average after"><small>後測平均</small><strong>${afterMean}</strong></div>
-        <div class="assessment-average-delta"><small>平均變化</small><strong>${changeText(deltaMean)}</strong></div>
+        <div class="assessment-average after"><small>Post-test mean</small><strong>${afterMean}</strong></div>
+        <div class="assessment-average-delta"><small>Mean change</small><strong>${changeText(deltaMean)}</strong></div>
       </div>
       <div class="assessment-distribution">
-        <span><b>${lower}</b> 人 ${meaning[0]}</span>
-        <span><b>${higher}</b> 人 ${meaning[1]}</span>
-        <span><b>${unchanged}</b> 人持平</span>
+        <span><b>${lower}</b> ${meaning[0]}</span>
+        <span><b>${higher}</b> ${meaning[1]}</span>
+        <span><b>${unchanged}</b> unchanged</span>
       </div>
-      <table class="assessment-comparison" aria-label="${name}前後測分數比較">
+      <table class="assessment-comparison" aria-label="${name} pre/post score comparison">
         <thead><tr>
-          <th scope="col">參與者</th><th scope="col">前測與後測 <small>（${min}–${max} 分）</small></th><th scope="col">分數變化</th>
+          <th scope="col">ID</th><th scope="col">Pre / post <small>（${min}–${max} pts）</small></th><th scope="col">Change</th>
         </tr></thead>
         <tbody>${cells}</tbody>
       </table>
-      <details class="assessment-method"><summary>計分方式</summary><p>${scoring}</p></details>
+      <details class="assessment-method"><summary>Scoring</summary><p>${scoring}</p></details>
     </article>`;
   }
 
   function renderParticipantChanges() {
     const [depression, empowerment] = measures;
     const empowermentById = new Map(empowerment.rows.map(([id, before, after]) => [id, [before, after]]));
-    const direction = (delta) => delta < 0 ? '下降' : delta > 0 ? '上升' : '持平';
+    const direction = (delta) => delta < 0 ? 'decreased' : delta > 0 ? 'increased' : 'unchanged';
     return depression.rows.map(([id, before, after]) => {
       const [powerBefore, powerAfter] = empowermentById.get(id);
       const { label, background, schedule, details } = participantProfiles[id];
@@ -155,23 +155,23 @@
       const powerDelta = powerAfter - powerBefore;
       return `<article class="assessment-card assessment-person">
         <header class="assessment-person-header">
-          <h3>${label}</h3><span>問卷 ${id}</span>
+          <h3>${label}</h3><span>Survey ${id}</span>
         </header>
         <p class="assessment-person-background">${background}</p>
         <p class="assessment-person-schedule">${schedule}</p>
         <div class="assessment-person-score">
-          <span>憂鬱症狀</span>
+          <span>Depressive symptoms</span>
           <strong>${before} → ${after}</strong>
           <small>${changeText(symptomDelta)}</small>
         </div>
         <div class="assessment-person-score">
-          <span>權能感</span>
+          <span>Empowerment</span>
           <strong>${powerBefore} → ${powerAfter}</strong>
           <small>${changeText(powerDelta)}</small>
         </div>
-        <p>自陳憂鬱症狀分數${direction(symptomDelta)}，權能分數${direction(powerDelta)}。</p>
+        <p>Self-reported depressive symptoms ${direction(symptomDelta)}; empowerment ${direction(powerDelta)}.</p>
         <details class="assessment-profile">
-          <summary>前訪基本資料</summary>
+          <summary>Baseline interview</summary>
           <dl>${details.map(([heading, text]) => `<dt>${heading}</dt><dd>${text}</dd>`).join('')}</dl>
         </details>
       </article>`;
@@ -180,29 +180,29 @@
 
   function renderResponseStyles() {
     return `<article class="assessment-card">
-      <h2>心情低落時的因應方式</h2>
-      <p>中文反應風格量表短版（CRSQ-SF）・各 10–40 分・初步計分</p>
-      <p class="assessment-description">分數越高代表該反應方式越頻繁，兩種反應方式可以同時出現。</p>
+      <h2>Coping with low mood</h2>
+      <p>Chinese Response Styles Questionnaire, Short Form (CRSQ-SF) · 10–40 points per subscale · Preliminary scoring</p>
+      <p class="assessment-description">Higher scores reflect more frequent use of each coping style. Both styles may coexist.</p>
       ${responseStyles.map(([name, before, after, description]) => `
         <div class="assessment-style">
           <h3>${name}</h3><p>${description}</p>
           <div class="assessment-summary">
-            <div><small>前測 → 後測平均</small><strong>${before} → ${after}</strong></div>
-            <div><small>平均變化</small><strong>${changeText(rounded(after - before))}</strong></div>
+            <div><small>Pre → post mean</small><strong>${before} → ${after}</strong></div>
+            <div><small>Mean change</small><strong>${changeText(rounded(after - before))}</strong></div>
           </div>
         </div>`).join('')}
-      <p class="assessment-counts">依題意對照 10 題反芻、10 題分心，採 1–4 分加總。正式報告請核對原量表計分鍵。</p>
+      <p class="assessment-counts">Preliminary grouping of 10 rumination and 10 distraction items, scored 1–4. Verify the original scoring key before reporting.</p>
     </article>`;
   }
 
   function renderSleepChanges() {
     return `<article class="assessment-card">
-      <h2>與平常相比的睡眠習慣</h2>
-      <p>BDI-II 第 16 題・人數・n=5</p>
-      <p class="assessment-description">填答時對睡眠多寡的自陳比較。多睡或少睡本身無法判定睡眠品質。</p>
+      <h2>Sleep compared with usual habits</h2>
+      <p>BDI-II item 16 · Count · n=5</p>
+      <p class="assessment-description">Self-reported sleep amount compared with usual habits. Sleep amount alone does not determine quality.</p>
       <table class="assessment-sleep-table">
-        <thead><tr><th scope="col">回答</th><th scope="col">前測</th><th scope="col">後測</th></tr></thead>
-        <tbody>${sleepChanges.map(([label, before, after]) => `<tr><th scope="row">${label}</th><td>${before} 人</td><td>${after} 人</td></tr>`).join('')}</tbody>
+        <thead><tr><th scope="col">Response</th><th scope="col">Pre-test</th><th scope="col">Post-test</th></tr></thead>
+        <tbody>${sleepChanges.map(([label, before, after]) => `<tr><th scope="row">${label}</th><td>${before} people</td><td>${after} people</td></tr>`).join('')}</tbody>
       </table>
     </article>`;
   }
@@ -213,9 +213,9 @@
     </tr>`).join('');
     return `<details class="assessment-card assessment-unconfirmed">
       <summary>${unconfirmed.name}・P1–P5</summary>
-      <p>先前提供的截圖未標示量表名稱、計分範圍及 P1–P5 與 001–005 的對照。保留原數字供核對。</p>
+      <p>The earlier screenshot did not identify its instrument, score range or correspondence with survey IDs. Original scores are retained for verification.</p>
       <table class="assessment-sleep-table">
-        <thead><tr><th scope="col">編號</th><th scope="col">前測</th><th scope="col">後測</th><th scope="col">差值</th></tr></thead>
+        <thead><tr><th scope="col">ID</th><th scope="col">Pre-test</th><th scope="col">Post-test</th><th scope="col">Difference</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
     </details>`;
@@ -229,18 +229,18 @@
   }
 
   function downloadScores() {
-    const rows = [['資料類型', '來源', '編號', '指標', '前測', '後測', '差值', '分數範圍或單位']];
+    const rows = [['Data type', 'Source', 'ID', 'Measure', 'Pre-test', 'Post-test', 'Difference', 'Range or unit']];
     for (const { source, name, rows: scores, min, max } of measures) {
-      for (const [id, before, after] of scores) rows.push(['配對量表', source, id, name, before, after, after - before, `${min}–${max} 分`]);
+      for (const [id, before, after] of scores) rows.push(['Paired scale', source, id, name, before, after, after - before, `${min}–${max} pts`]);
     }
     for (const [name, before, after] of responseStyles) {
-      rows.push(['平均分數（n=5）', source, '', `CRSQ-SF ${name}（計分鍵待核）`, before, after, rounded(after - before), '10–40 分']);
+      rows.push(['Mean score (n=5)', source, '', `CRSQ-SF ${name} (key unconfirmed)`, before, after, rounded(after - before), '10–40 pts']);
     }
     for (const [name, before, after] of sleepChanges) {
-      rows.push(['人數（n=5）', source, '', `BDI-II 第16題：${name}`, before, after, after - before, '人']);
+      rows.push(['Count (n=5)', source, '', `BDI-II item 16: ${name}`, before, after, after - before, 'People']);
     }
     for (const [id, before, after] of unconfirmed.rows) {
-      rows.push(['待核對', unconfirmed.source, id, unconfirmed.name, before, after, after - before, '待確認']);
+      rows.push(['Unconfirmed', unconfirmed.source, id, unconfirmed.name, before, after, after - before, 'Pending verification']);
     }
     const csv = rows.map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));

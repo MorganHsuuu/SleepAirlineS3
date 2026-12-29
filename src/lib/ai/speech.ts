@@ -23,7 +23,7 @@ export async function generateBroadcastSpeech(
 ): Promise<Buffer> {
   const apiKey = openAiApiKey();
   if (!apiKey) {
-    throw new Error('OPENAI_API_KEY 尚未設定。');
+    throw new Error('OPENAI_API_KEY is not configured.');
   }
 
   const client = new OpenAI({ apiKey });

@@ -17,7 +17,7 @@
 
   function timeLabel(offset) {
     const minute = (START_MIN + offset) % DAY_MIN;
-    const nextDay = offset === DAY_MIN ? '次日 ' : '';
+    const nextDay = offset === DAY_MIN ? 'Next day ' : '';
     return `${nextDay}${String(Math.floor(minute / 60)).padStart(2, '0')}:00`;
   }
 
@@ -51,7 +51,7 @@
       const y = timeY(start);
       const end = timeY(Math.min(arrival, DAY_MIN));
       const clipped = arrival > DAY_MIN;
-      const label = `${person.code} ${event.takeoffDate} ${event.takeoffTime} 起飛 · ${event.landingTime} 降落 · ${event.durationLabel}${clipped ? ' · 跨出圖表時段' : ''}`;
+      const label = `${person.code} ${event.takeoffDate} ${event.takeoffTime} Takeoff · ${event.landingTime} Landing · ${event.durationLabel}${clipped ? ' · Outside chart range' : ''}`;
       const cut = clipped ? `<path class="daily-cut" d="M${x - 3},${end - 5} L${x},${end} L${x + 3},${end - 5}"/>` : '';
       const note = event.arrivalNote ? `<circle class="daily-note-mark" cx="${x}" cy="${Math.max(TOP - 5, y - 5)}" r="3"/>` : '';
       return `<g class="daily-bar${event.open ? ' open' : ''}" tabindex="0" role="button" aria-label="${escapeAttribute(label)}" data-flight="${escapeAttribute(event.flightId)}">
@@ -77,21 +77,21 @@
     }).join('');
 
     const tableRows = [
-      ['起飛', (event) => event.takeoffTime],
-      ['降落', (event) => event.landingTime],
-      ['時長', (event) => event.durationLabel],
-      ['心情', (event) => event.landedAt && validScore(event.moodAfter) ? event.moodAfter : '—'],
+      ['Takeoff', (event) => event.takeoffTime],
+      ['Landing', (event) => event.landingTime],
+      ['Duration', (event) => event.durationLabel],
+      ['Mood', (event) => event.landedAt && validScore(event.moodAfter) ? event.moodAfter : '—'],
     ].map(([label, value]) => `<tr><th scope="row">${label}</th>${person.days.map((day) =>
       `<td>${day.allEvents.map((event) => `<span>${value(event)}</span>`).join('') || '—'}</td>`
     ).join('')}<td aria-hidden="true"></td></tr>`).join('');
 
-    return `<svg class="daily-chart" viewBox="0 0 ${width} ${CHART_HEIGHT}" role="group" aria-label="${person.code} 每日飛行時刻與降落後心情">
-      <text x="12" y="14">時刻</text><text x="${plotRight + 8}" y="14">心情</text>
+    return `<svg class="daily-chart" viewBox="0 0 ${width} ${CHART_HEIGHT}" role="group" aria-label="${person.code} Daily flight times and post-landing mood">
+      <text x="12" y="14">Time</text><text x="${plotRight + 8}" y="14">Mood</text>
       ${axes}${scoreAxis}${bars}<g class="daily-series" aria-hidden="true">${scores}</g>
     </svg>
-    <table class="daily-table" aria-label="${person.code} 每日分數與飛行時刻" style="--day-width:${column / width * 100}%">
+    <table class="daily-table" aria-label="${person.code} Daily scores and flight times" style="--day-width:${column / width * 100}%">
       <colgroup><col style="width:${AXIS_LEFT / width * 100}%">${chart.days.map(() => '<col class="daily-day-column">').join('')}<col style="width:${AXIS_RIGHT / width * 100}%"></colgroup>
-      <thead><tr><th scope="col">日期</th>${chart.days.map((day) => `<th scope="col">${day.short}</th>`).join('')}<td aria-hidden="true"></td></tr></thead>
+      <thead><tr><th scope="col">Date</th>${chart.days.map((day) => `<th scope="col">${day.short}</th>`).join('')}<td aria-hidden="true"></td></tr></thead>
       <tbody>${tableRows}</tbody>
     </table>`;
   }
@@ -109,7 +109,7 @@
     status.hidden = Boolean(person);
     scroll.hidden = !person;
     if (!person) {
-      status.textContent = '這個航站沒有參與者紀錄。';
+      status.textContent = 'No participant records in this terminal.';
       return;
     }
     const left = scroll.scrollLeft;

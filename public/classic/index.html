@@ -1,63 +1,63 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#101820">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="甦醒航班">
+  <meta name="apple-mobile-web-app-title" content="Sleep Airline">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <title>甦醒航班｜Classic Window</title>
+  <title>Sleep Airline｜Classic Window</title>
   <link rel="icon" type="image/svg+xml" href="/brand-logo.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=4">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="stylesheet" href="/classic/style.css?v=6">
+  <link rel="stylesheet" href="/classic/style.css?v=7">
 </head>
 <body class="booting window-only">
   <div id="login-section" class="sr-only" aria-hidden="true"></div>
   <div class="app-shell" id="main-section">
     <header class="topbar">
-      <div class="brand"><img class="brand-mark" src="/brand-logo.svg" alt=""><span>甦醒航班 <small>Sleep Airline 3</small></span></div>
-      <div class="topbar-right"><span class="live-dot"></span><span id="mode-label">體驗模式</span><button class="text-button" id="view-toggle" type="button" aria-pressed="true">完整介面</button><button class="text-button" id="profile-open" type="button">登機資料 ↗</button></div>
+      <div class="brand"><img class="brand-mark" src="/brand-logo.svg" alt=""><span>Sleep Airline <small>V3 / WINDOW</small></span></div>
+      <div class="topbar-right"><span class="live-dot"></span><span id="mode-label">Experience mode</span><button class="text-button" id="view-toggle" type="button" aria-pressed="true">Full view</button><button class="text-button" id="profile-open" type="button">Boarding details ↗</button></div>
     </header>
 
     <main class="main-grid">
-      <section class="story" aria-label="航班資訊">
+      <section class="story" aria-label="Flight information">
         <div class="eyebrow"><span class="line"></span> 01 / THE JOURNEY</div>
-        <h1>一扇窗，<br><em>飛向另一個地方。</em></h1>
-        <p class="intro">選擇今晚的方向。拉下窗簾起飛，等準備好了，再打開窗戶看看自己抵達哪裡。</p>
+        <h1>One window,<br><em>another world.</em></h1>
+        <p class="intro">Choose tonight’s heading. Close the shade to take off; open it when you’re ready to see where you’ve landed.</p>
         <div class="story-spacer"></div>
         <div class="route-card">
           <div class="route-top"><span>YOUR FLIGHT</span><span id="flight-code">SA 003</span></div>
-          <div class="route-places"><div><small>FROM</small><strong id="from-city">臺北</strong><span id="from-code">TPE</span></div><div class="route-line"><span>✈</span></div><div><small>TO</small><strong id="to-city">未知的遠方</strong><span id="to-code">???</span></div></div>
-          <div class="route-foot"><span id="route-status">等待登機</span><span id="flight-duration">00:00</span></div>
+          <div class="route-places"><div><small>FROM</small><strong id="from-city">Taipei</strong><span id="from-code">TPE</span></div><div class="route-line"><span>✈</span></div><div><small>TO</small><strong id="to-city">Unknown destination</strong><span id="to-code">???</span></div></div>
+          <div class="route-foot"><span id="route-status">Awaiting boarding</span><span id="flight-duration">00:00</span></div>
         </div>
       </section>
 
-      <section class="window-area" aria-label="飛機舷窗">
+      <section class="window-area" aria-label="Airplane window">
         <div class="window-backdrop"></div>
         <div class="window-frame">
           <div class="window-rim">
             <div class="window-glass" id="window-glass">
-              <img id="cloud-image" class="scene-image visible" src="/images/clouds-dawn.png" alt="晨光中的雲層">
-              <img id="arrival-image" class="scene-image" src="/images/arrival-fallback.jpg" alt="降落後的風景">
-              <div class="inflight-scene" id="inflight-scene" aria-label="飛行中的雲海與機翼">
+              <img id="cloud-image" class="scene-image visible" src="/images/clouds-dawn.png" alt="Clouds at dawn">
+              <img id="arrival-image" class="scene-image" src="/images/arrival-fallback.jpg" alt="Arrival view">
+              <div class="inflight-scene" id="inflight-scene" aria-label="Clouds and wing in flight">
                 <div class="inflight-cloud-track" aria-hidden="true">
                   <img src="/images/inflight-cloud-panorama.jpg" alt="">
                   <img src="/images/inflight-cloud-panorama.jpg" alt="">
                 </div>
                 <img class="inflight-wing" src="/images/inflight-wing.png" alt="">
               </div>
-              <div class="landing-cloud-scene" id="landing-cloud-scene" aria-label="穿越雲層下降">
+              <div class="landing-cloud-scene" id="landing-cloud-scene" aria-label="Descending through clouds">
                 <img class="landing-cloud-layer" src="/images/landing-cloud-descent.jpg" alt="">
                 <img class="landing-wing" src="/images/inflight-wing.png" alt="">
                 <img class="landing-cloud-wisps" src="/images/landing-cloud-wisps.png" alt="">
               </div>
-              <video id="descent-video" class="scene-video" src="/media/newlanding.mp4" muted playsinline loop preload="metadata" poster="/images/inflight-standby.jpg" aria-label="穿越雲層的下降影片"></video>
-              <video id="landing-video" class="scene-video" src="/media/newlanding.mp4" muted playsinline preload="metadata" poster="/images/inflight-standby.jpg" aria-label="降落進場影片"></video>
+              <video id="descent-video" class="scene-video" src="/media/newlanding.mp4" muted playsinline loop preload="metadata" poster="/images/inflight-standby.jpg" aria-label="Descent through clouds"></video>
+              <video id="landing-video" class="scene-video" src="/media/newlanding.mp4" muted playsinline preload="metadata" poster="/images/inflight-standby.jpg" aria-label="Landing approach"></video>
               <div class="scene-wash"></div>
-              <canvas id="globe-canvas" width="700" height="1000" aria-label="真實國家輪廓與地球儀航線動畫"></canvas>
+              <canvas id="globe-canvas" width="700" height="1000" aria-label="Globe and animated flight route"></canvas>
               <div class="cloud-veil" id="cloud-veil" aria-hidden="true"></div>
               <div class="glass-route" id="glass-route" hidden>
                 <div class="glass-mist"></div>
@@ -78,7 +78,7 @@
                     <div class="glass-copy">
                       <p class="glass-kicker">YOUR FLIGHT</p>
                       <p class="glass-time" id="glass-time">—</p>
-                      <p class="glass-to" id="glass-to">前往</p>
+                      <p class="glass-to" id="glass-to">Heading to</p>
                       <p class="glass-meta" id="glass-meta"></p>
                     </div>
                   </div>
@@ -92,7 +92,7 @@
                 </div>
                 <p class="glass-kicker">HEADING</p>
                 <p class="glass-time" id="compass-degree">090°</p>
-                <p class="glass-to" id="compass-name">向東</p>
+                <p class="glass-to" id="compass-name">East</p>
               </div>
               <div class="glass-sleep" id="glass-sleep" hidden>
                 <div class="glass-mist"></div>
@@ -102,9 +102,9 @@
                     <svg viewBox="0 0 48 48"><path d="M10 30c0-6 5-10 14-10s14 4 14 10v4H10v-4z" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M14 20v-2a6 6 0 0 1 6-6h2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
                     <svg viewBox="0 0 48 48"><path d="M24 8l2.2 6.4L33 17l-6.8 2.6L24 26l-2.2-6.4L15 17l6.8-2.6L24 8z" fill="#fff"/></svg>
                   </div>
-                  <p class="sleep-q">昨夜睡得如何？</p>
+                  <p class="sleep-q">How did you sleep?</p>
                 </div>
-                <svg class="mood-face" id="mood-face" viewBox="0 0 120 120" aria-label="昨夜睡眠">
+                <svg class="mood-face" id="mood-face" viewBox="0 0 120 120" aria-label="Sleep last night">
                   <circle cx="60" cy="60" r="42" fill="none" stroke="#fff" stroke-width="2"></circle>
                   <circle class="mood-eye-dot" cx="48" cy="54" r="2.4" fill="#fff"></circle>
                   <circle class="mood-eye-dot" cx="72" cy="54" r="2.4" fill="#fff"></circle>
@@ -112,7 +112,7 @@
                   <path class="mood-eye-laugh" id="mood-laugh-r" d="M66 55 Q72 49 78 55" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"></path>
                   <path id="mood-mouth" d="M42 74 Q60 78 78 74" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"></path>
                 </svg>
-                <p class="sleep-hint">轉動旋鈕紀錄</p>
+                <p class="sleep-hint">Turn dial to record</p>
               </div>
               <div class="glass-weather" id="glass-weather" hidden>
                 <div class="glass-mist"></div>
@@ -130,7 +130,7 @@
                 </div>
               </div>
               <div class="holy-light" aria-hidden="true"></div>
-              <div class="leg-strip" id="leg-strip" hidden aria-label="這趟從哪到哪">
+              <div class="leg-strip" id="leg-strip" hidden aria-label="Flight route">
                 <div class="leg-destination">
                   <span class="leg-mini-compass" aria-hidden="true">
                     <i class="mini-n">N</i><i class="mini-e">E</i><i class="mini-s">S</i><i class="mini-w">W</i>
@@ -142,10 +142,10 @@
                   <span class="leg-line"></span>
                   <svg class="leg-plane" viewBox="0 0 40 16"><path fill="currentColor" d="M2 7.6H10L13 2.2h2.2L12.4 7.6H20l-2.8-3.4h2.4L24 7.6h9l6 .6-6 .6H24l-4.4 3.4h-2.4l2.8-3.4H12.4L15.2 14H13L10 8.8H2z"/></svg>
                 </span>
-                <span class="leg-origin-label">FROM <span class="leg-place from" id="leg-from">臺北</span></span>
+                <span class="leg-origin-label">FROM <span class="leg-place from" id="leg-from">Taipei</span></span>
               </div>
-              <div class="window-shade" id="window-shade"><div class="shade-panel"><div class="shade-texture"></div><button type="button" id="shade-handle" class="shade-handle" aria-label="拉動窗簾"></button></div></div>
-              <div class="window-caption"><span class="caption-dot"></span><span id="window-caption">台北上空 · 等待出發</span></div>
+              <div class="window-shade" id="window-shade"><div class="shade-panel"><div class="shade-texture"></div><button type="button" id="shade-handle" class="shade-handle" aria-label="Move window shade"></button></div></div>
+              <div class="window-caption"><span class="caption-dot"></span><span id="window-caption">Above Taipei · Ready to depart</span></div>
               <div class="window-reflection"></div>
             </div>
           </div>
@@ -154,40 +154,40 @@
         <div class="window-index"><span>WINDOW 03A</span><span id="window-phase">BOARDING</span></div>
       </section>
 
-      <aside class="controls" aria-label="航班操控台">
+      <aside class="controls" aria-label="Flight controls">
         <div class="controls-top"><span class="eyebrow">FLIGHT CONTROL</span><span class="control-symbol">✧</span></div>
         <div class="control-divider"></div>
-        <div class="direction-heading"><div><small>01</small><h2>航向選擇</h2></div><span>拖動旋鈕</span></div>
+        <div class="direction-heading"><div><small>01</small><h2>Choose heading</h2></div><span>Turn the dial</span></div>
         <div class="dial-wrap">
           <svg class="sleep-arc" id="sleep-arc" viewBox="0 0 120 120" aria-hidden="true">
             <circle class="sleep-arc-track" cx="60" cy="60" r="54"></circle>
             <circle class="sleep-arc-draw" id="sleep-arc-draw" cx="60" cy="60" r="54" transform="rotate(-90 60 60)"></circle>
           </svg>
           <div class="dial-cardinal n">N</div><div class="dial-cardinal e">E</div><div class="dial-cardinal s">S</div><div class="dial-cardinal w">W</div>
-          <div id="direction-dial" class="direction-dial" role="slider" tabindex="0" aria-label="選擇航向" aria-valuemin="0" aria-valuemax="7" aria-valuenow="2" aria-valuetext="向東">
+          <div id="direction-dial" class="direction-dial" role="slider" tabindex="0" aria-label="Choose heading" aria-valuemin="0" aria-valuemax="7" aria-valuenow="2" aria-valuetext="East">
             <div class="dial-ticks"></div><div class="dial-inner"><span class="dial-pointer" id="dial-pointer"></span><span class="dial-center">✦</span></div>
           </div>
         </div>
-        <div class="direction-readout"><span>目前航向</span><strong id="direction-name">向東 · 090°</strong></div>
-        <select id="tk-direction" class="sr-only" aria-label="航向"><option value="northbound">向北</option><option value="northeast">東北</option><option value="eastbound" selected>向東</option><option value="southeast">東南</option><option value="southbound">向南</option><option value="southwest">西南</option><option value="westbound">向西</option><option value="northwest">西北</option></select>
+        <div class="direction-readout"><span>Current heading</span><strong id="direction-name">East · 090°</strong></div>
+        <select id="tk-direction" class="sr-only" aria-label="Heading"><option value="northbound">North</option><option value="northeast">Northeast</option><option value="eastbound" selected>East</option><option value="southeast">Southeast</option><option value="southbound">South</option><option value="southwest">Southwest</option><option value="westbound">West</option><option value="northwest">Northwest</option></select>
         <div class="control-divider"></div>
-        <div class="stage-heading"><div><small>02</small><h2 id="action-heading">準備啟程</h2></div><span id="stage-indicator">READY</span></div>
-        <p class="stage-copy" id="stage-copy">拉下舷窗簾，聽完機長廣播，這趟航班就會起飛。</p>
-        <button class="primary-button" id="btn-takeoff" type="button"><span class="button-icon">↓</span><span>拉下窗簾・起飛</span><span class="button-arrow">↗</span></button>
-        <button class="primary-button landing-button hidden" id="btn-land" type="button"><span class="button-icon">↑</span><span>打開窗戶・降落</span><span class="button-arrow">↗</span></button>
-        <button class="secondary-button hidden" id="btn-restart" type="button">再飛一次 <span>↻</span></button>
-        <button class="secondary-button sleep-report-button hidden" id="btn-sleep-report" type="button">回報實際睡眠 <span>＋</span></button>
-        <div class="sound-row"><span>♫</span><span id="sound-label">音樂與機長廣播將在起飛時播放</span><button id="sound-toggle" type="button" aria-label="切換聲音" aria-pressed="true">聲音開啟</button></div>
+        <div class="stage-heading"><div><small>02</small><h2 id="action-heading">Ready to depart</h2></div><span id="stage-indicator">READY</span></div>
+        <p class="stage-copy" id="stage-copy">Close the shade and listen to the captain before takeoff.</p>
+        <button class="primary-button" id="btn-takeoff" type="button"><span class="button-icon">↓</span><span>Close shade · Take off</span><span class="button-arrow">↗</span></button>
+        <button class="primary-button landing-button hidden" id="btn-land" type="button"><span class="button-icon">↑</span><span>Open window · Land</span><span class="button-arrow">↗</span></button>
+        <button class="secondary-button hidden" id="btn-restart" type="button">Fly again <span>↻</span></button>
+        <button class="secondary-button sleep-report-button hidden" id="btn-sleep-report" type="button">Log sleep <span>＋</span></button>
+        <div class="sound-row"><span>♫</span><span id="sound-label">Music and the captain’s announcement play at takeoff</span><button id="sound-toggle" type="button" aria-label="Toggle sound" aria-pressed="true">Sound on</button></div>
       </aside>
     </main>
-    <footer class="footer"><span>TAKE A BREATH. TAKE A FLIGHT.</span><span>為 iPad mini 橫式畫面設計 · 亦支援直式</span></footer>
+    <footer class="footer"><span>TAKE A BREATH. TAKE A FLIGHT.</span><span>Designed for iPad mini · Landscape and portrait</span></footer>
   </div>
 
   <div class="ceremony hidden" id="ceremony" role="status" aria-live="polite"><span class="ceremony-tag" id="ceremony-tag">CAPTAIN SPEAKING</span><div class="voice-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><p id="ceremony-copy"></p></div>
   <div class="toast hidden" id="toast" role="alert"></div>
 
-  <dialog id="profile-dialog" class="profile-dialog"><form id="login-form" method="dialog" novalidate><div class="dialog-top"><span class="eyebrow">BOARDING PASS</span><button type="button" id="profile-close" aria-label="關閉">×</button></div><h2>登機資料</h2><p>選填。不填也可以直接拉窗簾起飛；未勾選研究同意時，航班只在這台裝置體驗，不會寫入研究資料庫。</p><label>乘客代碼<input id="input-pid" name="passengerId" autocomplete="off" placeholder="可留空"></label><label>暱稱<input id="input-name" name="name" autocomplete="off" placeholder="可留空"></label><label>Terminal 航站<input id="input-group" name="groupId" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="可留空，預設 0001"></label><label class="consent"><input id="research-consent" type="checkbox"><span>我同意將本次航班與選填的睡眠回報記錄在 S3 研究資料庫。</span></label><button type="submit" id="btn-login" class="primary-button">儲存並登機 ↗</button><span class="dialog-hint" id="profile-hint"></span></form></dialog>
-  <dialog id="sleep-report-dialog" class="profile-dialog"><form id="sleep-report-form"><div class="dialog-top"><span class="eyebrow">SLEEP LOG</span><button type="button" id="sleep-report-close" aria-label="關閉">×</button></div><h2>這趟睡得如何？</h2><p>窗簾關閉到打開的時間已自動記錄為休息區間。若你知道自己實際睡了多久，可以選填下方資料。</p><label>實際睡著約幾分鐘（選填）<input id="sleep-minutes" type="number" min="0" max="1440" step="1" inputmode="numeric" placeholder="例如 45"></label><label>睡眠品質 1–5 分（選填）<select id="sleep-quality"><option value="">不填寫</option><option value="1">1 · 很差</option><option value="2">2 · 偏差</option><option value="3">3 · 普通</option><option value="4">4 · 不錯</option><option value="5">5 · 很好</option></select></label><button type="submit" id="sleep-report-submit" class="primary-button">儲存睡眠回報</button><span class="dialog-hint" id="sleep-report-hint"></span></form></dialog>
-  <script src="/vendor/d3.min.js"></script><script src="/globe.js"></script><script src="/broadcast-audio.js?v=31"></script><script src="/vendor/qrcode.js"></script><script src="/device-controls.js"></script><script src="/classic/app.js?v=28"></script>
+  <dialog id="profile-dialog" class="profile-dialog"><form id="login-form" method="dialog" novalidate><div class="dialog-top"><span class="eyebrow">BOARDING PASS</span><button type="button" id="profile-close" aria-label="Close">×</button></div><h2>Boarding details</h2><p>Optional. You can close the shade and take off without filling this in. Without research consent, the flight stays on this device.</p><label>Passenger ID<input id="input-pid" name="passengerId" autocomplete="off" placeholder="Optional"></label><label>Name<input id="input-name" name="name" autocomplete="off" placeholder="Optional"></label><label>Terminal<input id="input-group" name="groupId" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Optional, defaults to 0001"></label><label class="consent"><input id="research-consent" type="checkbox"><span>I consent to recording this flight and optional sleep report in the S3 research database.</span></label><button type="submit" id="btn-login" class="primary-button">Save & board ↗</button><span class="dialog-hint" id="profile-hint"></span></form></dialog>
+  <dialog id="sleep-report-dialog" class="profile-dialog"><form id="sleep-report-form"><div class="dialog-top"><span class="eyebrow">SLEEP LOG</span><button type="button" id="sleep-report-close" aria-label="Close">×</button></div><h2>How did you sleep?</h2><p>Time between closing and opening the shade is recorded as a rest interval. If you know how long you slept, you can log it below.</p><label>Minutes asleep (optional)<input id="sleep-minutes" type="number" min="0" max="1440" step="1" inputmode="numeric" placeholder="e.g. 45"></label><label>Sleep quality, 1–5 (optional)<select id="sleep-quality"><option value="">Leave blank</option><option value="1">1 · Very poor</option><option value="2">2 · Poor</option><option value="3">3 · Fair</option><option value="4">4 · Good</option><option value="5">5 · Very good</option></select></label><button type="submit" id="sleep-report-submit" class="primary-button">Save sleep report</button><span class="dialog-hint" id="sleep-report-hint"></span></form></dialog>
+  <script src="/vendor/d3.min.js"></script><script src="/globe.js"></script><script src="/broadcast-audio.js?v=32"></script><script src="/vendor/qrcode.js"></script><script src="/device-controls.js?v=31"></script><script src="/english-place-names.js"></script><script src="/classic/app.js?v=29"></script>
 </body>
 </html>

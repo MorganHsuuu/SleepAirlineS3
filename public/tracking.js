@@ -19,16 +19,16 @@
   };
 
   const PLANE_SVG = '<svg class="plane" aria-hidden="true"><use href="#plane"/></svg>';
-  const KIND_LABEL = { night: '夜間休息', day: '日間使用', nap: '小憩／午睡', blip: '短暫測試' };
+  const KIND_LABEL = { night: 'Night rest', day: 'Daytime use', nap: 'Nap', blip: 'Short test' };
   const HEADINGS = {
-    northbound: { zh: '向北', deg: 0 },
-    northeast: { zh: '東北', deg: 45 },
-    eastbound: { zh: '向東', deg: 90 },
-    southeast: { zh: '東南', deg: 135 },
-    southbound: { zh: '向南', deg: 180 },
-    southwest: { zh: '西南', deg: 225 },
-    westbound: { zh: '向西', deg: 270 },
-    northwest: { zh: '西北', deg: 315 },
+    northbound: { zh: 'North', deg: 0 },
+    northeast: { zh: 'Northeast', deg: 45 },
+    eastbound: { zh: 'East', deg: 90 },
+    southeast: { zh: 'Southeast', deg: 135 },
+    southbound: { zh: 'South', deg: 180 },
+    southwest: { zh: 'Southwest', deg: 225 },
+    westbound: { zh: 'West', deg: 270 },
+    northwest: { zh: 'Northwest', deg: 315 },
   };
   const FLAG_ALIASES = [
     [['日本', 'japan'], 'JP'],
@@ -81,7 +81,7 @@
   }
 
   function weekdayZh(dateStr) {
-    const labels = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+    const labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const stamp = new Date(`${dateStr}T12:00:00+08:00`);
     return labels[stamp.getUTCDay()];
   }
@@ -141,27 +141,27 @@
     const lastUsed = used[used.length - 1];
 
     if (usedCount === 0) {
-      return { key: 'quiet', en: 'No Flights Yet', zh: '尚未起飛' };
+      return { key: 'quiet', en: 'No Flights Yet', zh: 'Awaiting departure' };
     }
     if (firstUsed >= 2 && usedCount <= Math.ceil(dayFlags.length / 2)) {
-      return { key: 'later_shared', en: 'Later + Shared', zh: '較晚加入・共用' };
+      return { key: 'later_shared', en: 'Later + Shared', zh: 'Later + shared' };
     }
     if (usedCount >= 3 && lastUsed <= dayFlags.length - 3 && firstUsed <= 1) {
-      return { key: 'later_forgetting', en: 'Later Forgetting', zh: '後期忙其他事忘記' };
+      return { key: 'later_forgetting', en: 'Later Forgetting', zh: 'Later forgetting' };
     }
     if (usedCount <= 3) {
-      return { key: 'intermittent', en: 'Intermittent Use', zh: '間歇性使用' };
+      return { key: 'intermittent', en: 'Intermittent Use', zh: 'Intermittent use' };
     }
     if (nap >= 2 && night > 0 && day > 0) {
-      return { key: 'flexible', en: 'Flexible Use', zh: '不規律＋午睡' };
+      return { key: 'flexible', en: 'Flexible Use', zh: 'Flexible use' };
     }
     if (night >= Math.max(4, usedCount * 0.7) || (night >= 4 && day === 0)) {
-      return { key: 'regular', en: 'Regular Use', zh: '規律的夜班生活' };
+      return { key: 'regular', en: 'Regular Use', zh: 'Regular use' };
     }
     if (day >= Math.max(4, usedCount * 0.7)) {
-      return { key: 'regular_day', en: 'Regular Use', zh: '規律的夜班生活' };
+      return { key: 'regular_day', en: 'Regular Use', zh: 'Regular use' };
     }
-    return { key: 'mixed', en: 'Flexible Use', zh: '不規律＋午睡' };
+    return { key: 'mixed', en: 'Flexible Use', zh: 'Flexible use' };
   }
 
   function buildDays(options) {
@@ -204,7 +204,7 @@
       open: flight.status === 'in_flight',
       status: flight.status,
       takeoffTime: takeoff ? takeoff.time : '—',
-      landingTime: landing ? landing.time : (flight.status === 'in_flight' ? '飛行中' : '—'),
+      landingTime: landing ? landing.time : (flight.status === 'in_flight' ? 'In flight' : '—'),
       landedAt: flight.status === 'landed' && landing ? flight.landingTime : null,
       takeoffDate: takeoff ? takeoff.date : '',
       durationMinutes: minutes,
@@ -383,7 +383,7 @@
       ? `<span class="leg-plane">${PLANE_SVG}</span>`
       : '<i class="leg-dot arr"></i>';
     const state = event.open ? ` open${px < 22 ? ' fresh' : ''}` : '';
-    return `<button type="button" class="sleep-bar ${event.kind}${state}" data-person="${escapeHtml(person.code)}" data-flight="${escapeHtml(event.flightId)}" style="left:${event.leftPct}%;width:${event.widthPct}%" aria-label="${escapeHtml(person.code)} ${escapeHtml(event.takeoffTime)} 到 ${escapeHtml(event.landingTime)}，${escapeHtml(event.durationLabel)}">
+    return `<button type="button" class="sleep-bar ${event.kind}${state}" data-person="${escapeHtml(person.code)}" data-flight="${escapeHtml(event.flightId)}" style="left:${event.leftPct}%;width:${event.widthPct}%" aria-label="${escapeHtml(person.code)} ${escapeHtml(event.takeoffTime)} to ${escapeHtml(event.landingTime)}，${escapeHtml(event.durationLabel)}">
       <span class="leg-dur">${escapeHtml(event.durationLabel)}</span>
       ${dep}${arr}
       <i class="leg-line"></i>
@@ -393,17 +393,17 @@
   }
 
   function renderTick(person, event) {
-    return `<button type="button" class="sleep-tick" data-person="${escapeHtml(person.code)}" data-flight="${escapeHtml(event.flightId)}" style="left:${event.leftPct}%" aria-label="${escapeHtml(person.code)} 短暫測試 ${escapeHtml(event.takeoffTime)}"></button>`;
+    return `<button type="button" class="sleep-tick" data-person="${escapeHtml(person.code)}" data-flight="${escapeHtml(event.flightId)}" style="left:${event.leftPct}%" aria-label="${escapeHtml(person.code)} Short test ${escapeHtml(event.takeoffTime)}"></button>`;
   }
 
   function renderArrivalMarker(person, event, chart) {
     if (!event.landedAt) return '';
     const icons = [
-      chart.showPhotos && ['photo', '照片'],
-      chart.showNotes && event.arrivalNote && ['note', '筆記'],
+      chart.showPhotos && ['photo', 'Photo'],
+      chart.showNotes && event.arrivalNote && ['note', 'Note'],
     ].filter(Boolean);
     if (!icons.length) return '';
-    const label = `${person.code} ${event.landingTime} 降落${icons.map(([, name]) => name).join('和')}`;
+    const label = `${person.code} ${event.landingTime} Landing${icons.map(([, name]) => name).join(' and ')}`;
     const left = event.endMin / chart.totalMin * 100;
     return `<button type="button" class="arrival-marker" data-person="${escapeHtml(person.code)}" data-flight="${escapeHtml(event.flightId)}" style="left:${left}%" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">
       ${icons.map(([icon]) => `<svg aria-hidden="true"><use href="#tracking-${icon}"/></svg>`).join('')}
@@ -415,7 +415,7 @@
     const trackWidth = chart.days.length * 24 * hourPx;
     const nowLeft = chart.nowMin != null ? `${(chart.nowMin / chart.totalMin) * 100}%` : '';
     const nowLine = nowLeft ? `<span class="now-line" style="left:${nowLeft}"></span>` : '';
-    const nowLabel = nowLeft ? `<span class="now-line labeled" style="left:${nowLeft}"><em>現在</em></span>` : '';
+    const nowLabel = nowLeft ? `<span class="now-line labeled" style="left:${nowLeft}"><em>Now</em></span>` : '';
     const axis = `<div class="axis">
       <div class="who-label">Pax</div>
       <div class="track" style="width:${trackWidth}px">
@@ -445,14 +445,14 @@
 
   function renderLedger(chart) {
     if (!chart.participants.length) {
-      return '<tr><td colspan="4">這個航站還沒有航班紀錄。</td></tr>';
+      return '<tr><td colspan="4">No flight records in this terminal.</td></tr>';
     }
     return chart.participants.map((person) => {
       const status = person.status === 'in_flight'
-        ? '<span class="status-pill open">飛行中</span>'
+        ? '<span class="status-pill open">In flight</span>'
         : person.status === 'landed'
-          ? '<span class="status-pill landed">已降落</span>'
-          : '<span class="status-pill">尚未起飛</span>';
+          ? '<span class="status-pill landed">Landed</span>'
+          : '<span class="status-pill">Awaiting departure</span>';
       return `<tr>
         <td>${escapeHtml(person.code)}</td>
         <td>${person.totalFlights}</td>
@@ -465,7 +465,7 @@
   async function loadChart(groupId) {
     const res = await fetch(`/api/tracking?groupId=${encodeURIComponent(groupId)}`, { cache: 'no-store' });
     const payload = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(payload.error || '讀取航班失敗');
+    if (!res.ok) throw new Error(payload.error || 'Could not load flights');
     return buildChart(payload.flights || [], {
       groupId: payload.groupId || groupId,
       timezone: payload.timezone || TZ,
@@ -512,7 +512,8 @@
 
   // "Taipei, Taiwan" + "TPE" → { main: 'Taipei', sub: 'Taiwan · TPE' }
   function splitPlace(location, airport, fallback) {
-    const parts = String(location || '').split(/[,，]/).map((part) => part.trim()).filter(Boolean);
+    const label = typeof window !== 'undefined' ? window.SleepEnglishPlace?.(location) || location : location;
+    const parts = String(label || '').split(/[,，]/).map((part) => part.trim()).filter(Boolean);
     const code = String(airport || '').trim().toUpperCase();
     if (!parts.length && !code) return { main: fallback, sub: '' };
     if (!parts.length) return { main: code, sub: '' };
@@ -527,10 +528,10 @@
   }
 
   function renderPass(event, chart) {
-    const from = splitPlace(event.departureLocation, event.departureAirport, '出發地未記錄');
+    const from = splitPlace(event.departureLocation, event.departureAirport, 'Departure unknown');
     const to = event.open
-      ? { main: '飛行中', sub: '尚未降落' }
-      : splitPlace(event.arrivalLocation, event.arrivalAirport, '降落點未記錄');
+      ? { main: 'In flight', sub: 'Not landed yet' }
+      : splitPlace(event.arrivalLocation, event.arrivalAirport, 'Arrival unknown');
     const place = (label, value, side, location) => {
       const flag = countryFlag(location);
       return `<div class="pass-place${side}">
@@ -541,18 +542,18 @@
     };
     const field = (label, value, accent) => `<div${accent ? ' class="accent"' : ''}><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`;
     const photo = chart.showPhotos && !event.open ? `<figure class="pass-photo">
-        <img alt="降落風景">
-        <figcaption>載入降落照片中…</figcaption>
+        <img alt="Arrival view">
+        <figcaption>Loading arrival photo…</figcaption>
       </figure>` : '';
     const voiceBits = [
-      event.takeoffBroadcast && `<p><span>起飛</span>${escapeHtml(event.takeoffBroadcast)}</p>`,
-      event.captainBroadcast && `<p><span>降落</span>${escapeHtml(event.captainBroadcast)}</p>`,
+      event.takeoffBroadcast && `<p><span>Takeoff</span>${escapeHtml(event.takeoffBroadcast)}</p>`,
+      event.captainBroadcast && `<p><span>Landing</span>${escapeHtml(event.captainBroadcast)}</p>`,
     ].filter(Boolean);
     const voice = voiceBits.length
-      ? `<details class="pass-voice"><summary>機長廣播</summary><div>${voiceBits.join('')}</div></details>`
+      ? `<details class="pass-voice"><summary>Captain announcements</summary><div>${voiceBits.join('')}</div></details>`
       : '';
     const note = chart.showNotes && event.arrivalNote
-      ? `<blockquote class="imm-note"><span>降落筆記</span><p>${escapeHtml(event.arrivalNote)}</p></blockquote>`
+      ? `<blockquote class="imm-note"><span>Arrival notes</span><p>${escapeHtml(event.arrivalNote)}</p></blockquote>`
       : '';
     return `<article class="pass ${event.kind}${event.open ? ' open' : ''}">
       ${photo}
@@ -585,7 +586,7 @@
     const body = document.getElementById('detail-body');
     if (!person || !event || !heading || !sub || !body) return;
     heading.textContent = person.code;
-    sub.textContent = `${KIND_LABEL[event.kind] || KIND_LABEL.day} · ${shortDate(event.takeoffDate)}${event.open ? ' · 飛行中' : ''}`;
+    sub.textContent = `${KIND_LABEL[event.kind] || KIND_LABEL.day} · ${shortDate(event.takeoffDate)}${event.open ? ' · In flight' : ''}`;
     if (hdg) {
       const info = headingInfo(event.routeDirection);
       const fromFlag = countryFlag(event.departureLocation);
@@ -608,7 +609,7 @@
       let triedFallback = !event.arrivalPhoto;
       const reveal = () => {
         photo.classList.add('is-ready');
-        caption.textContent = '降落照片';
+        caption.textContent = 'Arrival photos';
       };
       img.onload = reveal;
       img.onerror = () => {
@@ -619,7 +620,7 @@
         }
         photo.classList.add('is-missing');
         img.remove();
-        caption.textContent = '照片暫時無法顯示';
+        caption.textContent = 'Photo unavailable';
       };
       img.referrerPolicy = 'no-referrer';
       img.src = event.arrivalPhoto || fallback;
@@ -846,8 +847,8 @@
   function renderTrackingView(scroller, chart) {
     if (document.getElementById('tracking-timeline-panel')?.hidden) return;
     const scroll = scroller.scrollLeft;
-    const timeline = chart.moodRows ? '航班與心情時間軸' : '睡眠時間軸';
-    scroller.setAttribute('aria-label', `${chart.days.length} 天${timeline}`);
+    const timeline = chart.moodRows ? 'Flight and mood timeline' : 'Rest timeline';
+    scroller.setAttribute('aria-label', `${chart.days.length}-day ${timeline}`);
     scroller.innerHTML = renderChart(chart);
     scroller.scrollLeft = scroll;
   }
@@ -866,7 +867,7 @@
     document.getElementById('group-label').textContent = groupId;
     const status = document.getElementById('status-line');
     status.classList.remove('error');
-    status.textContent = `讀取航站 ${groupId} 的航班紀錄…`;
+    status.textContent = `Loading flights for terminal ${groupId}…`;
     const keepHours = hasView && scroller && lastChart
       ? scroller.scrollLeft / (lastChart.hourPx || userHourPx)
       : null;
@@ -888,10 +889,10 @@
       }
       const open = chart.participants.reduce((sum, person) => sum + person.openCount, 0);
       const flights = chart.participants.reduce((sum, person) => sum + person.totalFlights, 0);
-      status.textContent = `Terminal ${groupId} · ${chart.days[0]?.short || STUDY_START} 起 ${chart.days.length} 天時間軸 · ${chart.participants.length} 位乘客 · ${flights} 班 · ${open} 班飛行中`;
+      status.textContent = `Terminal ${groupId} · ${chart.days.length} days from ${chart.days[0]?.short || STUDY_START} · ${chart.participants.length} passengers · ${flights} flights · ${open} in flight`;
     } catch (err) {
       status.classList.add('error');
-      status.textContent = err instanceof Error ? err.message : '讀取失敗';
+      status.textContent = err instanceof Error ? err.message : 'Could not load records';
       window.TrackingDaily?.showError(status.textContent);
     }
   }

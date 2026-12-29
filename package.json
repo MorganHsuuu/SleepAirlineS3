@@ -5,7 +5,7 @@
   "scripts": {
     "predev": "node scripts/sync-cities-public.mjs && node scripts/sync-browser-vendor.mjs",
     "prestart": "node scripts/sync-cities-public.mjs && node scripts/sync-browser-vendor.mjs",
-    "prebuild": "node scripts/sync-browser-vendor.mjs",
+    "prebuild": "node scripts/sync-cities-public.mjs && node scripts/sync-browser-vendor.mjs",
     "postinstall": "node scripts/sync-cities-public.mjs && node scripts/sync-browser-vendor.mjs",
     "dev": "tsx watch server.ts",
     "start": "tsx server.ts",

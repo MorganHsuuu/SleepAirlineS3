@@ -610,7 +610,7 @@ export function placeOrientationLine(
   const named = countryLabelZh(key, rawCountry);
   const countryShort = locale === 'zh'
     ? (named || (/[\u4e00-\u9fff]/.test(rawCountry) ? rawCountry : ''))
-    : (named || rawCountry);
+    : (/^[A-Z]{2}$/.test(key) ? new Intl.DisplayNames('en', { type: 'region' }).of(key) || rawCountry : rawCountry);
   const capital = key ? looksLikeCapital(cityShort, key) : false;
   if (locale === 'en') {
     const regionEn = MACRO_REGION_EN[region] || region;

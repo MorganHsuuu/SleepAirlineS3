@@ -401,7 +401,7 @@
     },
   };
 
-  let locale = 'zh';
+  let locale = 'en';
   const listeners = new Set();
 
   function detectDefault() {
@@ -409,8 +409,7 @@
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved === 'zh' || saved === 'en') return saved;
     } catch { /* ignore */ }
-    const nav = String(navigator.language || '').toLowerCase();
-    return nav.startsWith('en') ? 'en' : 'zh';
+    return 'en';
   }
 
   function getLocale() {

@@ -16,7 +16,7 @@ function addNetwork() {
   if (rows.children.length >= 10) return;
   const row = document.createElement('section');
   row.className = 'network-row';
-  row.innerHTML = '<h2>日常 Wi-Fi</h2><label>網路名稱 / SSID<input class="ssid" required maxlength="32" autocomplete="off"></label><label>網路密碼（開放網路可留白）<input class="password" type="password" autocomplete="new-password"></label><button type="button" class="remove">移除此組網路 ×</button>';
+  row.innerHTML = '<h2>Everyday Wi-Fi</h2><label>Network name / SSID<input class="ssid" required maxlength="32" autocomplete="off"></label><label>Network password (blank for open networks)<input class="password" type="password" autocomplete="new-password"></label><button type="button" class="remove">Remove network ×</button>';
   row.querySelector('.remove').onclick = () => { if (!waiting && rows.children.length > 1) { row.remove(); add.disabled = false; } };
   rows.appendChild(row);
   add.disabled = rows.children.length >= 10;
@@ -30,7 +30,7 @@ function controls(disabled) {
 function retry(message) {
   waiting = false;
   controls(false);
-  submit.textContent = '修正後重新送出 →';
+  submit.textContent = 'Correct and resubmit →';
   returnApp.hidden = true;
   result.textContent = message;
 }
@@ -49,16 +49,16 @@ async function checkStatus() {
     if (status.paired && !status.setupRequired && !status.busy) {
       waiting = false;
       form.querySelectorAll('.password').forEach(input => { input.value = ''; });
-      result.textContent = status.message || '網路已儲存，旅客綁定已確認。未在附近的網路尚未測試。';
+      result.textContent = status.message || 'Networks saved and pairing confirmed. Out-of-range networks have not been tested.';
       if (!config.paired) returnApp.hidden = false;
     } else if (status.setupRevision !== config.revision || status.setupCodeChanged) {
       waiting = false;
-      result.textContent = '設定碼已更新或過期，請重新掃描裝置螢幕上的 QR。';
+      result.textContent = 'Setup code changed or expired. Scan the QR code on the device screen again.';
     } else if (!status.busy && ['ready', 'error'].includes(status.status)) {
-      retry(status.message || '連線未完成，請修正 Wi-Fi 後重新送出。');
-    } else { result.textContent = status.message || '裝置正在設定，請稍候…'; }
+      retry(status.message || 'Connection incomplete. Correct Wi-Fi details and resubmit.');
+    } else { result.textContent = status.message || 'Device setup in progress…'; }
   } catch {
-    result.textContent = '裝置可能正在切換網路。請查看裝置螢幕；若恢復暫時熱點，連回後可在此頁修正重送。';
+    result.textContent = 'The device may be switching networks. Check its screen. If the temporary hotspot returns, reconnect and retry here.';
     if (!config.paired) returnApp.hidden = false;
   } finally { polling = false; }
 }
@@ -71,15 +71,15 @@ form.addEventListener('submit', async event => {
   const connectNow = connect.checked;
   waiting = true;
   controls(true);
-  result.textContent = '正在將網路資料送給裝置…';
+  result.textContent = 'Sending network details to device…';
   try {
     const response = await request('/api/provision', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ networks, connectNow, grant: params.get('grant') || '', setupCode: params.get('code') || '' }),
     });
-    if (!response.ok) { const data = await response.json(); retry(data.error || '無法開始設定'); return; }
-    result.textContent = connectNow ? '正在連線；請看裝置螢幕確認結果。' : '網路已送出，正在確認綁定；目前的 Wi-Fi 會保持連線。';
+    if (!response.ok) { const data = await response.json(); retry(data.error || 'Unable to start setup'); return; }
+    result.textContent = connectNow ? 'Connecting. Check the device screen for the result.' : 'Networks sent. Confirming pairing while keeping the current Wi-Fi connection.';
     await checkStatus();
-  } catch { result.textContent = '未收到回覆，正在確認裝置狀態。請勿重複送出。'; await checkStatus(); }
+  } catch { result.textContent = 'No reply yet. Checking device status. Do not submit again.'; await checkStatus(); }
 });
 setInterval(checkStatus, 2500);
